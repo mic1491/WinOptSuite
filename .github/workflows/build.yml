@@ -8,6 +8,9 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -60,3 +63,58 @@ jobs:
         with:
           name: WinOptSuite-win-x64
           path: artifacts/upload/*
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $checksums = (Get-Content -Raw artifacts/upload/SHA256SUMS.txt).Trim()
+          $notes = @"
+          ## 下載說明（繁體中文）
+          - **WinOptSuite-win-x64-standalone.exe**：獨立單檔免安裝版（內含 .NET 8 Desktop Runtime，下載後直接執行即可）。
+          - **WinOptSuite-win-x64-light.exe**：輕量版（需電腦已安裝 .NET 8 Desktop Runtime）。
+          - **SHA256SUMS.txt**：可用 PowerShell ``Get-FileHash <檔名> -Algorithm SHA256`` 驗證檔案完整性。
+
+          > 建議首次執行先勾選「乾跑預覽模式」（或以 ``WinOptSuite.exe --dry-run`` 啟動）確認計畫變更項目，再依需要點右上角「以系統管理員重啟」套用。所有可還原項目均會自動備份至 ``%LOCALAPPDATA%\WinOptSuite\backup_history.json``。
+
+          ---
+
+          ## ダウンロード（日本語）
+          - **WinOptSuite-win-x64-standalone.exe**：スタンドアロン版（.NET 8 Desktop Runtime 同梱、インストール不要）。
+          - **WinOptSuite-win-x64-light.exe**：軽量版（.NET 8 Desktop Runtime が必要）。
+          - 初回はドライラン（プレビュー）または ``--dry-run`` で変更内容を確認してから管理者権限で適用してください。
+
+          ---
+
+          ## Download (English)
+          - **WinOptSuite-win-x64-standalone.exe**: Self-contained portable build (bundles .NET 8 Desktop Runtime).
+          - **WinOptSuite-win-x64-light.exe**: Lightweight build (requires .NET 8 Desktop Runtime).
+          - Verify checksums using ``SHA256SUMS.txt``. Run with ``--dry-run`` first to preview planned changes before applying as Administrator.
+
+          ### SHA-256
+          ``````
+          $checksums
+          ``````
+          "@
+          Set-Content -Path artifacts/release_notes.md -Value $notes -Encoding utf8
+          $ErrorActionPreference = 'Continue'
+          gh release view "$env:TAG_NAME" *> $null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = 'Stop'
+          if ($exists) {
+            gh release upload "$env:TAG_NAME" `
+              artifacts/upload/WinOptSuite-win-x64-standalone.exe `
+              artifacts/upload/WinOptSuite-win-x64-light.exe `
+              artifacts/upload/SHA256SUMS.txt `
+              --clobber
+          } else {
+            gh release create "$env:TAG_NAME" `
+              artifacts/upload/WinOptSuite-win-x64-standalone.exe `
+              artifacts/upload/WinOptSuite-win-x64-light.exe `
+              artifacts/upload/SHA256SUMS.txt `
+              --title "WinOptSuite $env:TAG_NAME" `
+              --notes-file artifacts/release_notes.md
+          }
