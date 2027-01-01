@@ -1,0 +1,62 @@
+name: Build WinOptSuite
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Run unit tests
+        run: dotnet test tests/WinOptSuite.Core.Tests/WinOptSuite.Core.Tests.csproj -c Release
+
+      - name: Publish standalone executable (win-x64)
+        run: >
+          dotnet publish src/WinOptSuite.App/WinOptSuite.App.csproj
+          -c Release -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o artifacts/standalone
+
+      - name: Clear obj cache before lightweight publish
+        shell: pwsh
+        run: Remove-Item -Recurse -Force -ErrorAction SilentlyContinue src/WinOptSuite.App/obj
+
+      - name: Publish lightweight executable (win-x64)
+        run: >
+          dotnet publish src/WinOptSuite.App/WinOptSuite.App.csproj
+          -c Release -r win-x64
+          --no-self-contained
+          -p:SelfContained=false
+          -p:PublishSingleFile=true
+          -o artifacts/light
+
+      - name: Rename and checksum binaries
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/upload | Out-Null
+          Copy-Item artifacts/standalone/WinOptSuite.exe artifacts/upload/WinOptSuite-win-x64-standalone.exe
+          Copy-Item artifacts/light/WinOptSuite.exe artifacts/upload/WinOptSuite-win-x64-light.exe
+          Push-Location artifacts/upload
+          Get-FileHash *.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $((Split-Path $_.Path -Leaf))" } | Set-Content -Encoding ascii SHA256SUMS.txt
+          Pop-Location
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinOptSuite-win-x64
+          path: artifacts/upload/*

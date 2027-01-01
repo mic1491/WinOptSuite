@@ -1,0 +1,158 @@
+using WinOptSuite.Core.Models;
+using WinOptSuite.Core.Services;
+
+namespace WinOptSuite.Core.Tests;
+
+public sealed class HardwareAdvisorTests
+{
+    [Theory]
+    [InlineData("12th Gen Intel(R) Core(TM) i7-12700H", 14, 20, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("13th Gen Intel(R) Core(TM) i5-13600K", 14, 20, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("Intel(R) Core(TM) i9-14900K", 24, 32, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("Intel(R) Core(TM) Ultra 7 155H", 16, 22, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("Intel(R) N100", 4, 4, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("Intel(R) Xeon(R) W-Custom", 10, 14, CpuArchitectureClass.IntelHybrid)]
+    [InlineData("AMD Ryzen 7 7800X3D 8-Core Processor", 8, 16, CpuArchitectureClass.AmdMultiCore)]
+    [InlineData("AMD Ryzen 5 5600", 6, 12, CpuArchitectureClass.AmdMultiCore)]
+    [InlineData("Intel(R) Core(TM) i3-6100 CPU @ 3.70GHz", 2, 4, CpuArchitectureClass.LegacyDualCore)]
+    [InlineData("Intel(R) Celeron(R) N4020 CPU @ 1.10GHz", 2, 2, CpuArchitectureClass.LegacyDualCore)]
+    [InlineData("Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz", 6, 12, CpuArchitectureClass.StandardMultiCore)]
+    public void ClassifyCpu_DetectsExpectedArchitecture(string name, int cores, int threads, CpuArchitectureClass expected)
+    {
+        var result = HardwareAdvisor.ClassifyCpu(name, cores, threads);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData(7.85, RamTier.Low8GbOrLess)]
+    [InlineData(8.0, RamTier.Low8GbOrLess)]
+    [InlineData(8.5, RamTier.Low8GbOrLess)]
+    [InlineData(12.0, RamTier.Medium)]
+    [InlineData(15.7, RamTier.High16GbOrMore)]
+    [InlineData(31.8, RamTier.High16GbOrMore)]
+    public void ClassifyRam_HandlesRealWorldReportedSizes(double totalGb, RamTier expected)
+    {
+        Assert.Equal(expected, HardwareAdvisor.ClassifyRam(totalGb));
+    }
+
+    [Fact]
+    public void RecommendMode_MatchesHardwareProfiles()
+    {
+        var laptop8Gb = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 7.85, DiskMediaType.Ssd);
+        var laptop16Gb = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 15.7, DiskMediaType.Ssd);
+        var desktop16Gb = MakeProfile(FormFactor.Desktop, hasBattery: false, ramGb: 15.7, DiskMediaType.Ssd);
+        var desktop8Gb = MakeProfile(FormFactor.Desktop, hasBattery: false, ramGb: 7.9, DiskMediaType.Hdd);
+
+        Assert.Equal(OptimizationMode.Laptop8Gb, HardwareAdvisor.RecommendMode(laptop8Gb));
+        Assert.Equal(OptimizationMode.Safe, HardwareAdvisor.RecommendMode(laptop16Gb));
+        Assert.Equal(OptimizationMode.DesktopPerformance, HardwareAdvisor.RecommendMode(desktop16Gb));
+        Assert.Equal(OptimizationMode.DesktopPerformance, HardwareAdvisor.RecommendMode(desktop8Gb));
+    }
+
+    [Fact]
+    public void EvaluateTweaks_SsdKeepsIndexAndSysMain_HddSetsManual()
+    {
+        var ssdProfile = MakeProfile(FormFactor.Desktop, false, 15.8, DiskMediaType.Ssd, trimEnabled: true);
+        var ssdEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, ssdProfile, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.False(ssdEval["disk_hdd_sysmain_manual"].IsRecommendedChecked);
+        Assert.False(ssdEval["disk_hdd_sysmain_manual"].IsApplicable);
+        Assert.False(ssdEval["disk_hdd_search_manual"].IsRecommendedChecked);
+        Assert.False(ssdEval["disk_hdd_search_manual"].IsApplicable);
+        Assert.True(ssdEval["disk_ssd_trim_ensure"].IsApplicable);
+        Assert.False(ssdEval["disk_ssd_trim_ensure"].IsRecommendedChecked); // already enabled
+
+        var ssdNoTrim = ssdProfile with { TrimEnabled = false };
+        var ssdNoTrimEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, ssdNoTrim, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+        Assert.True(ssdNoTrimEval["disk_ssd_trim_ensure"].IsRecommendedChecked);
+
+        var hddProfile = MakeProfile(FormFactor.Laptop, true, 7.85, DiskMediaType.Hdd);
+        var hddEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.Laptop8Gb, hddProfile, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.True(hddEval["disk_hdd_sysmain_manual"].IsRecommendedChecked);
+        Assert.True(hddEval["disk_hdd_sysmain_manual"].IsApplicable);
+        Assert.True(hddEval["disk_hdd_search_manual"].IsRecommendedChecked);
+        Assert.True(hddEval["disk_hdd_search_manual"].IsApplicable);
+        Assert.False(hddEval["disk_ssd_trim_ensure"].IsApplicable);
+    }
+
+    [Fact]
+    public void EvaluateTweaks_LaptopNeverAutoDisablesHibernation_DesktopPerformanceDoes()
+    {
+        var laptop = MakeProfile(FormFactor.Laptop, true, 7.85, DiskMediaType.Ssd, hibernateEnabled: false);
+        var laptopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, laptop, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.False(laptopEval["pwr_disable_hibernation"].IsRecommendedChecked);
+        Assert.Equal("warn.laptop_hibernate_keep", laptopEval["pwr_disable_hibernation"].WarningKey);
+        Assert.True(laptopEval["pwr_keep_hibernation"].IsRecommendedChecked);
+        Assert.False(laptopEval["pwr_desktop_high_perf"].IsRecommendedChecked);
+
+        var desktop = MakeProfile(FormFactor.Desktop, false, 31.8, DiskMediaType.Ssd, hibernateEnabled: true);
+        var desktopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, desktop, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.True(desktopEval["pwr_disable_hibernation"].IsRecommendedChecked);
+        Assert.True(desktopEval["pwr_desktop_high_perf"].IsRecommendedChecked);
+        Assert.True(desktopEval["pwr_usb_no_suspend"].IsRecommendedChecked);
+        Assert.True(desktopEval["pwr_desktop_timers"].IsRecommendedChecked);
+        Assert.False(desktopEval["pwr_laptop_dual_mode"].IsApplicable);
+    }
+
+    [Fact]
+    public void EvaluateTweaks_SafeModeOnlyChecksReversibleSafeItems()
+    {
+        var desktop16Gb = MakeProfile(FormFactor.Desktop, false, 15.8, DiskMediaType.Ssd);
+        var eval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.Safe, desktop16Gb, TweakCatalog.All);
+
+        foreach (var item in eval.Where(e => e.IsRecommendedChecked))
+        {
+            Assert.True(item.Definition.Reversible, $"Non-reversible item checked in Safe mode: {item.Definition.Id}");
+            Assert.Equal(TweakRisk.Safe, item.Definition.Risk);
+        }
+
+        Assert.False(eval.First(e => e.Definition.Id == "clean_temp_files").IsRecommendedChecked);
+        Assert.False(eval.First(e => e.Definition.Id == "pwr_disable_hibernation").IsRecommendedChecked);
+    }
+
+    [Fact]
+    public void GetRecommendedTrayDefaults_RespectsRamAndFormFactor()
+    {
+        var lowRamLaptop = MakeProfile(FormFactor.Laptop, true, 7.85, DiskMediaType.Ssd);
+        var lowDefaults = HardwareAdvisor.GetRecommendedTrayDefaults(lowRamLaptop);
+        Assert.True(lowDefaults.EnableThresholdAutoClean);
+        Assert.True(lowDefaults.AutoSwitchLaptopPowerOnAcChange);
+
+        var highRamDesktop = MakeProfile(FormFactor.Desktop, false, 31.8, DiskMediaType.Ssd);
+        var highDefaults = HardwareAdvisor.GetRecommendedTrayDefaults(highRamDesktop);
+        Assert.False(highDefaults.EnableThresholdAutoClean);
+        Assert.False(highDefaults.EnableScheduledClean);
+        Assert.False(highDefaults.AutoSwitchLaptopPowerOnAcChange);
+    }
+
+    private static HardwareProfile MakeProfile(
+        FormFactor formFactor,
+        bool hasBattery,
+        double ramGb,
+        DiskMediaType diskType,
+        bool trimEnabled = true,
+        bool hibernateEnabled = true) =>
+        new()
+        {
+            Os = new OsInfo { Name = "Windows 11", BuildNumber = 22631 },
+            Cpu = new CpuInfo
+            {
+                Name = "12th Gen Intel(R) Core(TM) i5-1240P",
+                PhysicalCores = 12,
+                LogicalProcessors = 16,
+                ArchitectureClass = CpuArchitectureClass.IntelHybrid
+            },
+            Ram = new RamInfo { TotalGb = ramGb, AvailableGb = ramGb * 0.5, UsedPercent = 50, Tier = HardwareAdvisor.ClassifyRam(ramGb) },
+            Disks = new[] { new DiskInfo { Model = "TestDisk", MediaType = diskType, IsSystemDisk = true, SizeGb = 512 } },
+            Power = new PowerChassisInfo { FormFactor = formFactor, HasBattery = hasBattery, HibernateEnabled = hibernateEnabled, IsOnAcPower = true },
+            TrimEnabled = trimEnabled
+        };
+}

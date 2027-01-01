@@ -1,0 +1,524 @@
+using WinOptSuite.Core.Models;
+
+namespace WinOptSuite.Core.Services;
+
+public static class TweakCatalog
+{
+    private static readonly IReadOnlySet<OptimizationMode> AllModes =
+        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.Safe };
+
+    private static readonly IReadOnlySet<OptimizationMode> LaptopAndDesktop =
+        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance };
+
+    private static readonly IReadOnlySet<OptimizationMode> LaptopOnly =
+        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb };
+
+    private static readonly IReadOnlySet<OptimizationMode> DesktopOnly =
+        new HashSet<OptimizationMode> { OptimizationMode.DesktopPerformance };
+
+    private static readonly IReadOnlySet<OptimizationMode> NoDefaultMode =
+        new HashSet<OptimizationMode>();
+
+    public static IReadOnlyList<TweakDefinition> All { get; } = BuildCatalog();
+
+    private static List<TweakDefinition> BuildCatalog() => new()
+    {
+        new TweakDefinition
+        {
+            Id = "bg_uwp_apps",
+            TitleKey = "tweak.bg_uwp_apps.title",
+            DescriptionKey = "tweak.bg_uwp_apps.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
+                    "GlobalUserDisabled",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Search",
+                    "BackgroundAppGlobalToggle",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "bg_startup_delay",
+            TitleKey = "tweak.bg_startup_delay.title",
+            DescriptionKey = "tweak.bg_startup_delay.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize",
+                    "StartupDelayInMSec",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "bg_edge_prelaunch",
+            TitleKey = "tweak.bg_edge_prelaunch.title",
+            DescriptionKey = "tweak.bg_edge_prelaunch.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Edge",
+                    "StartupBoostEnabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Edge",
+                    "BackgroundModeEnabled",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_menu_show_delay",
+            TitleKey = "tweak.ux_menu_show_delay.title",
+            DescriptionKey = "tweak.ux_menu_show_delay.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Control Panel\Desktop",
+                    "MenuShowDelay",
+                    "0")
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_window_animations",
+            TitleKey = "tweak.ux_window_animations.title",
+            DescriptionKey = "tweak.ux_window_animations.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = LaptopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Control Panel\Desktop\WindowMetrics",
+                    "MinAnimate",
+                    "0"),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                    "TaskbarAnimations",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\DWM",
+                    "EnableAeroPeek",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_transparency",
+            TitleKey = "tweak.ux_transparency.title",
+            DescriptionKey = "tweak.ux_transparency.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = LaptopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                    "EnableTransparency",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_telemetry",
+            TitleKey = "tweak.priv_telemetry.title",
+            DescriptionKey = "tweak.priv_telemetry.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DataCollection",
+                    "AllowTelemetry",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_gamedvr",
+            TitleKey = "tweak.priv_gamedvr.title",
+            DescriptionKey = "tweak.priv_gamedvr.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"System\GameConfigStore",
+                    "GameDVR_Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR",
+                    "AppCaptureEnabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\GameDVR",
+                    "AllowGameDVR",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_copilot",
+            TitleKey = "tweak.priv_copilot.title",
+            DescriptionKey = "tweak.priv_copilot.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Policies\Microsoft\Windows\WindowsCopilot",
+                    "TurnOffWindowsCopilot",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot",
+                    "TurnOffWindowsCopilot",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_consumer_ads",
+            TitleKey = "tweak.priv_consumer_ads.title",
+            DescriptionKey = "tweak.priv_consumer_ads.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\CloudContent",
+                    "DisableWindowsConsumerFeatures",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\CloudContent",
+                    "DisableSoftLanding",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo",
+                    "Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SubscribedContent-338388Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SubscribedContent-338389Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SubscribedContent-353694Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SubscribedContent-353696Enabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SystemPaneSuggestionsEnabled",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager",
+                    "SilentInstalledAppsEnabled",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_bing_search",
+            TitleKey = "tweak.priv_bing_search.title",
+            DescriptionKey = "tweak.priv_bing_search.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Policies\Microsoft\Windows\Explorer",
+                    "DisableSearchBoxSuggestions",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Search",
+                    "BingSearchEnabled",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "svc_telemetry_manual",
+            TitleKey = "tweak.svc_telemetry_manual.title",
+            DescriptionKey = "tweak.svc_telemetry_manual.desc",
+            Category = TweakCategory.Services,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("DiagTrack", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("dmwappushservice", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "svc_nonessential_manual",
+            TitleKey = "tweak.svc_nonessential_manual.title",
+            DescriptionKey = "tweak.svc_nonessential_manual.desc",
+            Category = TweakCategory.Services,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("MapsBroker", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("lfsvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("RetailDemo", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("WerSvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("Fax", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("RemoteRegistry", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "svc_xbox_manual",
+            TitleKey = "tweak.svc_xbox_manual.title",
+            DescriptionKey = "tweak.svc_xbox_manual.desc",
+            Category = TweakCategory.Services,
+            Risk = TweakRisk.Moderate,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("XblAuthManager", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("XblGameSave", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("XboxGipSvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("XboxNetApiSvc", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "disk_hdd_sysmain_manual",
+            TitleKey = "tweak.disk_hdd_sysmain_manual.title",
+            DescriptionKey = "tweak.disk_hdd_sysmain_manual.desc",
+            Category = TweakCategory.Disk,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("SysMain", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "disk_hdd_search_manual",
+            TitleKey = "tweak.disk_hdd_search_manual.title",
+            DescriptionKey = "tweak.disk_hdd_search_manual.desc",
+            Category = TweakCategory.Disk,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("WSearch", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "disk_ssd_trim_ensure",
+            TitleKey = "tweak.disk_ssd_trim_ensure.title",
+            DescriptionKey = "tweak.disk_ssd_trim_ensure.desc",
+            Category = TweakCategory.Disk,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SYSTEM\CurrentControlSet\Control\FileSystem",
+                    "NtfsDisableDeleteNotify",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_laptop_dual_mode",
+            TitleKey = "tweak.pwr_laptop_dual_mode.title",
+            DescriptionKey = "tweak.pwr_laptop_dual_mode.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = LaptopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.LaptopAcHighBatteryBalanced)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_keep_hibernation",
+            TitleKey = "tweak.pwr_keep_hibernation.title",
+            DescriptionKey = "tweak.pwr_keep_hibernation.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.EnableHibernation)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_desktop_high_perf",
+            TitleKey = "tweak.pwr_desktop_high_perf.title",
+            DescriptionKey = "tweak.pwr_desktop_high_perf.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DesktopHighPerformance)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_disable_hibernation",
+            TitleKey = "tweak.pwr_disable_hibernation.title",
+            DescriptionKey = "tweak.pwr_disable_hibernation.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Moderate,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DisableHibernation)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_usb_no_suspend",
+            TitleKey = "tweak.pwr_usb_no_suspend.title",
+            DescriptionKey = "tweak.pwr_usb_no_suspend.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DisableUsbSelectiveSuspend)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_desktop_timers",
+            TitleKey = "tweak.pwr_desktop_timers.title",
+            DescriptionKey = "tweak.pwr_desktop_timers.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DesktopScreenAndSleepTimers)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "clean_temp_files",
+            TitleKey = "tweak.clean_temp_files.title",
+            DescriptionKey = "tweak.clean_temp_files.desc",
+            Category = TweakCategory.Cleanup,
+            Risk = TweakRisk.Safe,
+            Reversible = false,
+            RequiresAdmin = false,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.CleanTemp()
+            }
+        }
+    };
+}

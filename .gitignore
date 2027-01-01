@@ -1,0 +1,12 @@
+bin/
+obj/
+dist/
+release-assets/
+TestResults/
+.vs/
+*.user
+*.suo
+*.cache
+*.log
+.DS_Store
+Thumbs.db
