@@ -95,11 +95,15 @@ public sealed class MainForm : Form
     private Button _btnAppxRemove = null!;
 
     // Tray tab
+    private Label _lblCpuLive = null!;
+    private ProgressBar _pbCpu = null!;
     private Label _lblRamLive = null!;
     private ProgressBar _pbRam = null!;
     private Button _btnCleanNow = null!;
     private Label _lblLastClean = null!;
     private Label _lblHighRamAdvisory = null!;
+    private Label _lblTrayDisplayMode = null!;
+    private ComboBox _cmbTrayDisplayMode = null!;
     private CheckBox _chkEnableScheduled = null!;
     private Label _lblIntervalMin = null!;
     private NumericUpDown _numIntervalMin = null!;
@@ -156,7 +160,7 @@ public sealed class MainForm : Form
         ApplyFontForLocale(_loc.CurrentLanguage);
         ApplyLocalization();
         LoadSettingsIntoControls();
-        UpdateLiveRam(_hardwareDetector.GetCurrentRamInfo());
+        UpdateLiveMetrics(_hardwareDetector.GetCurrentCpuUsagePercent(), _hardwareDetector.GetCurrentRamInfo());
         LoadHistoryList();
 
         _loc.LanguageChanged += (_, _) =>
@@ -180,12 +184,16 @@ public sealed class MainForm : Form
         };
     }
 
-    public void UpdateLiveRam(RamInfo ram)
+    public void UpdateLiveMetrics(int cpuPercent, RamInfo ram)
     {
         if (IsDisposed || !IsHandleCreated) return;
         BeginInvoke(() =>
         {
             if (IsDisposed) return;
+            int clampedCpu = Math.Clamp(cpuPercent, 0, 100);
+            _pbCpu.Value = clampedCpu;
+            _lblCpuLive.Text = _loc.T("tray.cpu_live", clampedCpu);
+
             _pbRam.Value = Math.Clamp(ram.UsedPercent, 0, 100);
             _lblRamLive.Text = _loc.T("tray.ram_live", ram.UsedPercent, ram.AvailableGb, ram.TotalGb);
             if (_profile is not null)
@@ -616,9 +624,12 @@ public sealed class MainForm : Form
             Padding = new Padding(12)
         };
 
-        var ramBox = new Panel { Width = 860, Height = 128, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(16) };
-        _lblRamLive = new Label { Dock = DockStyle.Top, Height = 26, Font = new Font(Font.FontFamily, 11f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42) };
-        _pbRam = new ProgressBar { Dock = DockStyle.Top, Height = 22, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
+        var ramBox = new Panel { Width = 860, Height = 186, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(16) };
+        _lblCpuLive = new Label { Dock = DockStyle.Top, Height = 24, Font = new Font(Font.FontFamily, 10.5f, FontStyle.Bold), ForeColor = Color.FromArgb(2, 132, 199) };
+        _pbCpu = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
+        var spacer = new Panel { Dock = DockStyle.Top, Height = 8 };
+        _lblRamLive = new Label { Dock = DockStyle.Top, Height = 24, Font = new Font(Font.FontFamily, 10.5f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42) };
+        _pbRam = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
         var cleanRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(0, 6, 0, 0) };
         _btnCleanNow = MakeToolbarButton(Color.FromArgb(14, 116, 144));
         _btnCleanNow.Height = 32;
@@ -639,6 +650,9 @@ public sealed class MainForm : Form
         ramBox.Controls.Add(cleanRow);
         ramBox.Controls.Add(_pbRam);
         ramBox.Controls.Add(_lblRamLive);
+        ramBox.Controls.Add(spacer);
+        ramBox.Controls.Add(_pbCpu);
+        ramBox.Controls.Add(_lblCpuLive);
         panel.Controls.Add(ramBox);
 
         _lblHighRamAdvisory = CreateBannerLabel(Color.FromArgb(254, 243, 199), Color.FromArgb(146, 64, 14));
@@ -650,6 +664,11 @@ public sealed class MainForm : Form
 
         var settingsBox = new Panel { Width = 860, AutoSize = true, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(16), Margin = new Padding(0, 6, 0, 8) };
         var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+
+        var displayModeRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 8) };
+        _lblTrayDisplayMode = new Label { AutoSize = true, Margin = new Padding(0, 6, 8, 0) };
+        _cmbTrayDisplayMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
+        displayModeRow.Controls.AddRange(new Control[] { _lblTrayDisplayMode, _cmbTrayDisplayMode });
 
         var schedRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
         _chkEnableScheduled = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0) };
@@ -674,7 +693,7 @@ public sealed class MainForm : Form
         _btnSaveTray.Height = 34;
         _btnSaveTray.Click += async (_, _) => await SaveTraySettingsAsync();
 
-        stack.Controls.AddRange(new Control[] { schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _btnSaveTray });
+        stack.Controls.AddRange(new Control[] { displayModeRow, schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _btnSaveTray });
         settingsBox.Controls.Add(stack);
         panel.Controls.Add(settingsBox);
 
@@ -829,6 +848,19 @@ public sealed class MainForm : Form
         _btnAppxSelectRec.Text = _loc.T("appx.select_rec_btn");
         _btnAppxRemove.Text = _loc.T("appx.remove_btn");
 
+        _lblTrayDisplayMode.Text = _loc.T("tray.display_mode");
+        var currentDisplayMode = _cmbTrayDisplayMode.SelectedItem is TrayDisplayOption curOpt
+            ? curOpt.Mode
+            : _settings.Tray.DisplayMode;
+        _cmbTrayDisplayMode.Items.Clear();
+        _cmbTrayDisplayMode.Items.AddRange(new object[]
+        {
+            new TrayDisplayOption(TrayDisplayMode.DualSideBySideCpuRam, _loc.T("tray.mode_dual_side_by_side")),
+            new TrayDisplayOption(TrayDisplayMode.SingleStackedCpuRam, _loc.T("tray.mode_single_stacked")),
+            new TrayDisplayOption(TrayDisplayMode.RamOnly, _loc.T("tray.mode_ram_only"))
+        });
+        SelectTrayDisplayModeItem(currentDisplayMode);
+
         _btnCleanNow.Text = _loc.T("tray.clean_now_btn");
         _lblHighRamAdvisory.Text = _loc.T("tray.high_ram_advisory");
         _chkEnableScheduled.Text = _loc.T("tray.enable_scheduled");
@@ -859,6 +891,22 @@ public sealed class MainForm : Form
         _btnHistoryRefresh.Text = _loc.T("history.refresh");
     }
 
+    private void SelectTrayDisplayModeItem(TrayDisplayMode mode)
+    {
+        for (int i = 0; i < _cmbTrayDisplayMode.Items.Count; i++)
+        {
+            if (_cmbTrayDisplayMode.Items[i] is TrayDisplayOption opt && opt.Mode == mode)
+            {
+                _cmbTrayDisplayMode.SelectedIndex = i;
+                return;
+            }
+        }
+        if (_cmbTrayDisplayMode.Items.Count > 0)
+        {
+            _cmbTrayDisplayMode.SelectedIndex = 0;
+        }
+    }
+
     private void LoadSettingsIntoControls()
     {
         _suppressUiEvents = true;
@@ -876,6 +924,7 @@ public sealed class MainForm : Form
         _chkCreateRestorePoint.Checked = _settings.CreateRestorePointBeforeApply;
         _chkDryRun.Checked = _settings.DryRunMode;
 
+        SelectTrayDisplayModeItem(_settings.Tray.DisplayMode);
         _chkEnableScheduled.Checked = _settings.Tray.EnableScheduledClean;
         _numIntervalMin.Value = Math.Clamp(_settings.Tray.ScheduledIntervalMinutes, 5, 1440);
         _chkEnableThreshold.Checked = _settings.Tray.EnableThresholdAutoClean;
@@ -1200,6 +1249,10 @@ public sealed class MainForm : Form
 
     private async Task SaveTraySettingsAsync()
     {
+        if (_cmbTrayDisplayMode.SelectedItem is TrayDisplayOption modeOpt)
+        {
+            _settings.Tray.DisplayMode = modeOpt.Mode;
+        }
         _settings.Tray.EnableScheduledClean = _chkEnableScheduled.Checked;
         _settings.Tray.ScheduledIntervalMinutes = (int)_numIntervalMin.Value;
         _settings.Tray.EnableThresholdAutoClean = _chkEnableThreshold.Checked;
@@ -1327,6 +1380,11 @@ public sealed class MainForm : Form
     }
 
     private sealed record LangOption(string Code, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record TrayDisplayOption(TrayDisplayMode Mode, string Label)
     {
         public override string ToString() => Label;
     }

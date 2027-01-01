@@ -1,7 +1,15 @@
 namespace WinOptSuite.Core.Models;
 
+public enum TrayDisplayMode
+{
+    RamOnly,
+    SingleStackedCpuRam,
+    DualSideBySideCpuRam
+}
+
 public sealed class TraySettings
 {
+    public TrayDisplayMode DisplayMode { get; set; } = TrayDisplayMode.DualSideBySideCpuRam;
     public bool EnableScheduledClean { get; set; }
     public int ScheduledIntervalMinutes { get; set; } = 30;
     public bool EnableThresholdAutoClean { get; set; }

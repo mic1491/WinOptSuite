@@ -36,11 +36,40 @@ public sealed class WindowsHardwareDetector : IHardwareDetector
         public int BatteryFullLifeTime;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FILETIME
+    {
+        public uint dwLowDateTime;
+        public uint dwHighDateTime;
+
+        public ulong ToUInt64() => ((ulong)dwHighDateTime << 32) | dwLowDateTime;
+    }
+
     [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
 
     [DllImport("kernel32.dll")]
     private static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+
+    private readonly object _cpuLock = new();
+    private bool _hasCpuSample;
+    private ulong _prevIdle;
+    private ulong _prevKernel;
+    private ulong _prevUser;
+
+    public WindowsHardwareDetector()
+    {
+        if (GetSystemTimes(out var idle, out var kernel, out var user))
+        {
+            _prevIdle = idle.ToUInt64();
+            _prevKernel = kernel.ToUInt64();
+            _prevUser = user.ToUInt64();
+            _hasCpuSample = true;
+        }
+    }
 
     public Task<HardwareProfile> DetectAsync(CancellationToken cancellationToken = default) =>
         Task.Run(() =>
@@ -83,6 +112,36 @@ public sealed class WindowsHardwareDetector : IHardwareDetector
         }
 
         return new RamInfo();
+    }
+
+    public int GetCurrentCpuUsagePercent()
+    {
+        lock (_cpuLock)
+        {
+            if (!GetSystemTimes(out var idle, out var kernel, out var user))
+            {
+                return 0;
+            }
+
+            ulong curIdle = idle.ToUInt64();
+            ulong curKernel = kernel.ToUInt64();
+            ulong curUser = user.ToUInt64();
+
+            if (!_hasCpuSample)
+            {
+                _prevIdle = curIdle;
+                _prevKernel = curKernel;
+                _prevUser = curUser;
+                _hasCpuSample = true;
+                return 0;
+            }
+
+            int pct = CpuUsageCalculator.ComputeUsagePercent(_prevIdle, _prevKernel, _prevUser, curIdle, curKernel, curUser);
+            _prevIdle = curIdle;
+            _prevKernel = curKernel;
+            _prevUser = curUser;
+            return pct;
+        }
     }
 
     public bool IsOnAcPower()

@@ -251,7 +251,12 @@
   "appx.copilot.name": "Microsoft Copilot App",
   "appx.copilot.desc": "獨立 Copilot 應用程式",
 
-  "tray.ram_live": "目前記憶體使用率：{0}%（可用 {1:F1} GB / 總計 {2:F1} GB）",
+  "tray.cpu_live": "目前處理器（CPU）使用率：{0}%",
+  "tray.ram_live": "目前記憶體（RAM）使用率：{0}%（可用 {1:F1} GB / 總計 {2:F1} GB）",
+  "tray.display_mode": "系統匣圖示顯示模式：",
+  "tray.mode_dual_side_by_side": "雙圖示並排（CPU% + RAM%，最清楚）",
+  "tray.mode_single_stacked": "單圖示雙排（上 CPU% / 下 RAM%，省空間）",
+  "tray.mode_ram_only": "僅顯示 RAM%",
   "tray.clean_now_btn": "立即手動清理記憶體",
   "tray.high_ram_advisory": "偵測到 RAM 16GB 以上：建議關閉自動與排程清理，讓 Windows 善用記憶體快取，僅在需要時手動清理。",
   "tray.enable_scheduled": "啟用排程自動清理",
@@ -270,6 +275,7 @@
   "tray.clean_result_fmt": "RAM {0}% → {1}%（釋放約 {2:F0} MB，整理 {3} 個處理程序{4}）",
   "tray.standby_tag": "，含 Standby List",
 
+  "tray.menu_cpu": "CPU 使用率：{0}%",
   "tray.menu_ram": "RAM 使用率：{0}%",
   "tray.menu_open": "開啟 WinOptSuite 主視窗",
   "tray.menu_clean": "立即清理記憶體",

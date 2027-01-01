@@ -54,4 +54,18 @@ public sealed class UtilityPolicyTests
         Assert.False(MemoryMonitorPolicy.ShouldTriggerScheduledClean(settings, now.AddMinutes(-20), now));
         Assert.True(MemoryMonitorPolicy.ShouldTriggerScheduledClean(settings, now.AddMinutes(-30), now));
     }
+
+    [Theory]
+    [InlineData(100, 100, 0, 200, 200, 0, 0)]      // 100% idle
+    [InlineData(100, 100, 0, 150, 175, 25, 50)]    // total=100, idle=50 -> 50% busy
+    [InlineData(100, 100, 0, 100, 150, 50, 100)]   // total=100, idle=0 -> 100% busy
+    [InlineData(100, 100, 0, 100, 100, 0, 0)]      // zero delta guard
+    [InlineData(200, 200, 50, 100, 100, 50, 0)]    // counter wrap/rollback guard
+    public void CpuUsageCalculator_ComputesAccuratePercentages(
+        ulong pIdle, ulong pKernel, ulong pUser,
+        ulong cIdle, ulong cKernel, ulong cUser,
+        int expected)
+    {
+        Assert.Equal(expected, CpuUsageCalculator.ComputeUsagePercent(pIdle, pKernel, pUser, cIdle, cKernel, cUser));
+    }
 }

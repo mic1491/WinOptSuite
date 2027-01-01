@@ -251,7 +251,12 @@
   "appx.copilot.name": "Microsoft Copilot アプリ",
   "appx.copilot.desc": "スタンドアロン Copilot アプリ",
 
-  "tray.ram_live": "現在のメモリ使用率：{0}%（空き {1:F1} GB / 合計 {2:F1} GB）",
+  "tray.cpu_live": "現在の CPU 使用率：{0}%",
+  "tray.ram_live": "現在のメモリ（RAM）使用率：{0}%（空き {1:F1} GB / 合計 {2:F1} GB）",
+  "tray.display_mode": "トレイアイコン表示形式：",
+  "tray.mode_dual_side_by_side": "2アイコン並列（CPU% + RAM%、見やすい）",
+  "tray.mode_single_stacked": "1アイコン上下2段（上 CPU% / 下 RAM%、省スペース）",
+  "tray.mode_ram_only": "RAM% のみ表示",
   "tray.clean_now_btn": "今すぐメモリを手動整理",
   "tray.high_ram_advisory": "RAM 16GB 以上を検出：Windows のメモリキャッシュを活用するため、自動／定期整理は無効にし手動利用を推奨します。",
   "tray.enable_scheduled": "定期自動整理を有効化",
@@ -270,6 +275,7 @@
   "tray.clean_result_fmt": "RAM {0}% → {1}%（約 {2:F0} MB 解放、{3} プロセス整理{4}）",
   "tray.standby_tag": "、Standby List 含む",
 
+  "tray.menu_cpu": "CPU 使用率：{0}%",
   "tray.menu_ram": "RAM 使用率：{0}%",
   "tray.menu_open": "WinOptSuite を開く",
   "tray.menu_clean": "今すぐメモリ整理",

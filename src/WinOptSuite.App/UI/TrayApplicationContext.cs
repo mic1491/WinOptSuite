@@ -30,8 +30,10 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly bool _initialDryRun;
 
     private readonly TrayIconGenerator _iconGenerator = new();
-    private readonly NotifyIcon _notifyIcon;
+    private readonly NotifyIcon _primaryNotifyIcon;
+    private readonly NotifyIcon _cpuNotifyIcon;
     private readonly ContextMenuStrip _menu;
+    private readonly ToolStripMenuItem _cpuStatusItem;
     private readonly ToolStripMenuItem _ramStatusItem;
     private readonly ToolStripMenuItem _openItem;
     private readonly ToolStripMenuItem _cleanItem;
@@ -50,6 +52,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private DateTime? _lastThresholdCleanUtc;
     private DateTime? _lastScheduledCleanUtc;
     private MemoryCleanResult? _lastCleanResult;
+    private int _currentCpuPercent;
     private int _currentRamPercent;
 
     public TrayApplicationContext(
@@ -87,6 +90,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _initialDryRun = initialDryRun;
         _uiSyncContext = SynchronizationContext.Current;
 
+        _cpuStatusItem = new ToolStripMenuItem { Enabled = false };
         _ramStatusItem = new ToolStripMenuItem { Enabled = false };
         _openItem = new ToolStripMenuItem();
         _cleanItem = new ToolStripMenuItem();
@@ -119,6 +123,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange(new ToolStripItem[]
         {
+            _cpuStatusItem,
             _ramStatusItem,
             new ToolStripSeparator(),
             _openItem,
@@ -132,17 +137,25 @@ public sealed class TrayApplicationContext : ApplicationContext
 
         var ram = _hardwareDetector.GetCurrentRamInfo();
         _currentRamPercent = ram.UsedPercent;
+        _currentCpuPercent = _hardwareDetector.GetCurrentCpuUsagePercent();
         _lastAcState = _hardwareDetector.IsOnAcPower();
         _lastScheduledCleanUtc = DateTime.UtcNow;
 
-        _notifyIcon = new NotifyIcon
+        _primaryNotifyIcon = new NotifyIcon
         {
-            Icon = _iconGenerator.GetIconForPercent(ram.UsedPercent),
             ContextMenuStrip = _menu,
-            Visible = true,
-            Text = $"WinOptSuite - RAM {ram.UsedPercent}%"
+            Visible = true
         };
-        _notifyIcon.DoubleClick += (_, _) => ShowMainWindow();
+        _primaryNotifyIcon.DoubleClick += (_, _) => ShowMainWindow();
+
+        _cpuNotifyIcon = new NotifyIcon
+        {
+            ContextMenuStrip = _menu,
+            Visible = false
+        };
+        _cpuNotifyIcon.DoubleClick += (_, _) => ShowMainWindow();
+
+        UpdateMetricVisuals(_currentCpuPercent, ram);
 
         _loc.LanguageChanged += (_, _) => UpdateLocalizedMenuText();
         UpdateLocalizedMenuText();
@@ -166,7 +179,11 @@ public sealed class TrayApplicationContext : ApplicationContext
 
     public void UpdateDeviceFormFactor(bool isLaptop) => _isLaptopDevice = isLaptop;
 
-    public void RefreshTrayLabels() => UpdateLocalizedMenuText();
+    public void RefreshTrayLabels()
+    {
+        UpdateLocalizedMenuText();
+        UpdateMetricVisuals(_currentCpuPercent, _hardwareDetector.GetCurrentRamInfo());
+    }
 
     public void ResetScheduledClock() => _lastScheduledCleanUtc = DateTime.UtcNow;
 
@@ -194,7 +211,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
             PostToUi(() =>
             {
-                UpdateRamVisuals(_hardwareDetector.GetCurrentRamInfo());
+                UpdateMetricVisuals(_currentCpuPercent, _hardwareDetector.GetCurrentRamInfo());
                 _mainForm?.NotifyMemoryCleaned(result);
 
                 if (showBalloon)
@@ -207,7 +224,7 @@ public sealed class TrayApplicationContext : ApplicationContext
                         result.FreedMb,
                         result.ProcessesTrimmed,
                         standbyTag);
-                    _notifyIcon.ShowBalloonTip(3500, _loc.T("tray.balloon_title"), body, ToolTipIcon.Info);
+                    _primaryNotifyIcon.ShowBalloonTip(3500, _loc.T("tray.balloon_title"), body, ToolTipIcon.Info);
                 }
             });
 
@@ -268,7 +285,8 @@ public sealed class TrayApplicationContext : ApplicationContext
         _pipeCts.Cancel();
         _pollTimer.Stop();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
-        _notifyIcon.Visible = false;
+        _primaryNotifyIcon.Visible = false;
+        _cpuNotifyIcon.Visible = false;
 
         if (_mainForm is not null && !_mainForm.IsDisposed)
         {
@@ -276,7 +294,8 @@ public sealed class TrayApplicationContext : ApplicationContext
             _mainForm.Dispose();
         }
 
-        _notifyIcon.Dispose();
+        _primaryNotifyIcon.Dispose();
+        _cpuNotifyIcon.Dispose();
         _menu.Dispose();
         _iconGenerator.Dispose();
         _pipeCts.Dispose();
@@ -290,9 +309,10 @@ public sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
+        int cpuPercent = _hardwareDetector.GetCurrentCpuUsagePercent();
         var ram = _hardwareDetector.GetCurrentRamInfo();
-        UpdateRamVisuals(ram);
-        _mainForm?.UpdateLiveRam(ram);
+        UpdateMetricVisuals(cpuPercent, ram);
+        _mainForm?.UpdateLiveMetrics(cpuPercent, ram);
 
         var nowUtc = DateTime.UtcNow;
         if (MemoryMonitorPolicy.ShouldTriggerThresholdClean(ram.UsedPercent, _settings.Tray, _lastThresholdCleanUtc, nowUtc))
@@ -305,17 +325,45 @@ public sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private void UpdateRamVisuals(RamInfo ram)
+    private void UpdateMetricVisuals(int cpuPercent, RamInfo ram)
     {
+        _currentCpuPercent = cpuPercent;
         _currentRamPercent = ram.UsedPercent;
-        _notifyIcon.Icon = _iconGenerator.GetIconForPercent(ram.UsedPercent);
-        string tooltip = $"WinOptSuite - RAM {ram.UsedPercent}% ({ram.AvailableGb:F1} GB free)";
-        _notifyIcon.Text = tooltip.Length > 63 ? tooltip[..63] : tooltip;
+
+        string combinedTip = $"WinOptSuite | CPU {cpuPercent}% | RAM {ram.UsedPercent}% ({ram.AvailableGb:F1}G free)";
+        if (combinedTip.Length > 63) combinedTip = combinedTip[..63];
+
+        switch (_settings.Tray.DisplayMode)
+        {
+            case TrayDisplayMode.DualSideBySideCpuRam:
+                _cpuNotifyIcon.Icon = _iconGenerator.GetCpuIcon(cpuPercent);
+                _cpuNotifyIcon.Text = $"WinOptSuite - CPU {cpuPercent}%";
+                _cpuNotifyIcon.Visible = true;
+
+                _primaryNotifyIcon.Icon = _iconGenerator.GetRamIcon(ram.UsedPercent, showLabel: true);
+                _primaryNotifyIcon.Text = combinedTip;
+                break;
+
+            case TrayDisplayMode.SingleStackedCpuRam:
+                _cpuNotifyIcon.Visible = false;
+                _primaryNotifyIcon.Icon = _iconGenerator.GetStackedCpuRamIcon(cpuPercent, ram.UsedPercent);
+                _primaryNotifyIcon.Text = combinedTip;
+                break;
+
+            default:
+                _cpuNotifyIcon.Visible = false;
+                _primaryNotifyIcon.Icon = _iconGenerator.GetRamIcon(ram.UsedPercent, showLabel: false);
+                _primaryNotifyIcon.Text = combinedTip;
+                break;
+        }
+
+        _cpuStatusItem.Text = _loc.T("tray.menu_cpu", cpuPercent);
         _ramStatusItem.Text = _loc.T("tray.menu_ram", ram.UsedPercent);
     }
 
     private void UpdateLocalizedMenuText()
     {
+        _cpuStatusItem.Text = _loc.T("tray.menu_cpu", _currentCpuPercent);
         _ramStatusItem.Text = _loc.T("tray.menu_ram", _currentRamPercent);
         _openItem.Text = _loc.T("tray.menu_open");
         _cleanItem.Text = _loc.T("tray.menu_clean");
