@@ -32,7 +32,10 @@ jobs:
           -c Release -r win-x64
           --self-contained true
           -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:DebugType=none
+          -p:DebugSymbols=false
           -o artifacts/standalone
 
       - name: Clear obj cache before lightweight publish
@@ -46,6 +49,9 @@ jobs:
           --no-self-contained
           -p:SelfContained=false
           -p:PublishSingleFile=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:DebugSymbols=false
           -o artifacts/light
 
       - name: Rename and checksum binaries

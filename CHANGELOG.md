@@ -2,6 +2,10 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.7.1] - 2027-01-01
+### Improved
+- Enabled .NET 8 single-file compression (`EnableCompressionInSingleFile=true`) and stripped debug symbols (`DebugType=none`, `DebugSymbols=false`) in release builds, drastically reducing the standalone portable `.exe` size (from ~155 MB down to ~60–65 MB) with zero feature or compatibility loss.
+
 ## [v1.7.0] - 2027-01-01 — iOS Style Split-View Sidebar Edition
 ### Changed / Improved
 - **iOS / Apple HIG Split-View Redesign**: Replaced the legacy top tab bar with a sleek **232px left navigation sidebar** featuring rounded iOS active-blue navigation pills (`🏠 總覽與模式`, `⚡ 進階項目`, `📊 即時監控`, `🩺 IT 診療室`, `🛠 維護與網路`, `🚀 開機啟動項`, `🧹 預裝軟體`, `📌 系統匣常駐`, `⏪ 備份與復原`), a 1px hairline divider, and an Apple Settings-style right content header.
