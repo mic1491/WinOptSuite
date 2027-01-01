@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# Before submitting PR to microsoft/winget-pkgs, replace InstallerSha256 with the hash from SHA256SUMS.txt of the target release.
+PackageIdentifier: MattIT.WinOptSuite
+PackageVersion: 1.5.0
+InstallerType: portable
+Commands:
+  - winoptsuite
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/mic1491/WinOptSuite/releases/download/v1.5.0/WinOptSuite-win-x64-standalone.exe
+    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE_SHA256SUMS_TXT
+ManifestType: installer
+ManifestVersion: 1.6.0

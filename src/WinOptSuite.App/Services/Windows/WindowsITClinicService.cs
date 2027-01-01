@@ -1,0 +1,766 @@
+using System.Diagnostics;
+using System.Net.NetworkInformation;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Text;
+using Microsoft.Win32;
+using WinOptSuite.Core.Interfaces;
+using WinOptSuite.Core.Models;
+using WinOptSuite.Core.Services;
+
+namespace WinOptSuite.App.Services.Windows;
+
+[SupportedOSPlatform("windows")]
+public sealed class WindowsITClinicService : IITClinicService
+{
+    private static readonly Guid FolderIdDesktop = new("B4BFCC3A-DB2C-424C-B029-7FE99A87C641");
+    private static readonly Guid FolderIdDocuments = new("FDD39AD0-238F-46AF-ADB4-6C85480369C7");
+    private static readonly Guid FolderIdPictures = new("33E28130-4E1E-4676-835A-98395C3BC3BB");
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHSetKnownFolderPath(ref Guid rfid, uint dwFlags, IntPtr hToken, string pszPath);
+
+    public async Task<HealthReportData> CollectHealthReportAsync(
+        HardwareProfile hardware,
+        LiveSystemSnapshot live,
+        int startupEnabledCount,
+        string appVersion,
+        CancellationToken cancellationToken = default)
+    {
+        var minidumps = new List<string>();
+        try
+        {
+            string dumpDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Minidump");
+            if (Directory.Exists(dumpDir))
+            {
+                var files = new DirectoryInfo(dumpDir)
+                    .GetFiles("*.dmp")
+                    .OrderByDescending(f => f.LastWriteTime)
+                    .Take(5);
+                foreach (var f in files)
+                {
+                    minidumps.Add($"{f.Name} ({f.LastWriteTime:yyyy-MM-dd HH:mm})");
+                }
+            }
+        }
+        catch
+        {
+            // Ignore access errors when unprivileged.
+        }
+
+        var events = await QueryRecentSystemCriticalEventsAsync(cancellationToken);
+
+        return new HealthReportData
+        {
+            GeneratedAtLocal = DateTime.Now,
+            AppVersion = appVersion,
+            MachineName = Environment.MachineName,
+            Hardware = hardware,
+            Live = live,
+            StartupEnabledCount = startupEnabledCount,
+            RecentMinidumps = minidumps,
+            RecentCriticalEvents = events
+        };
+    }
+
+    public async Task<bool> IsWingetAvailableAsync(CancellationToken cancellationToken = default)
+    {
+        var (code, _) = await RunHiddenCaptureAsync("winget.exe", "--version", cancellationToken);
+        return code == 0;
+    }
+
+    public async Task<(bool Succeeded, string Summary)> InstallWingetAppsAsync(
+        IEnumerable<string> wingetIds,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var list = wingetIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Count == 0) return (false, "No packages selected.");
+
+        if (!await IsWingetAvailableAsync(cancellationToken))
+        {
+            return (false, "winget is not installed on this Windows system.");
+        }
+
+        int ok = 0, fail = 0;
+        foreach (var id in list)
+        {
+            progress?.Report($"[winget] Installing {id}...");
+            string args = $"install --id \"{id}\" --exact --silent --accept-package-agreements --accept-source-agreements";
+            int code = await RunHiddenStreamingAsync("winget.exe", args, progress, cancellationToken);
+            if (code == 0 || code == unchecked((int)0x8A15002B)) // already installed
+            {
+                ok++;
+                progress?.Report($"[winget] ✓ {id}");
+            }
+            else
+            {
+                fail++;
+                progress?.Report($"[winget] ✗ {id} (exit {code})");
+            }
+        }
+
+        return (fail == 0, $"winget install completed: {ok} succeeded, {fail} failed.");
+    }
+
+    public async Task<(bool Succeeded, string Summary)> UpgradeAllWingetAppsAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!await IsWingetAvailableAsync(cancellationToken))
+        {
+            return (false, "winget is not installed on this Windows system.");
+        }
+
+        progress?.Report("[winget] Checking & upgrading installed packages...");
+        string args = "upgrade --all --silent --accept-package-agreements --accept-source-agreements";
+        int code = await RunHiddenStreamingAsync("winget.exe", args, progress, cancellationToken);
+        return (code == 0, code == 0 ? "winget upgrade --all completed." : $"winget upgrade exited with code {code}.");
+    }
+
+    public async Task<(bool Succeeded, string Summary)> BackupDriversAsync(
+        string destinationFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationFolder))
+        {
+            return (false, "Destination folder is required.");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(destinationFolder);
+        }
+        catch (Exception ex)
+        {
+            return (false, $"Cannot create folder: {ex.Message}");
+        }
+
+        progress?.Report($"[Driver Backup] Exporting 3rd-party drivers to {destinationFolder}...");
+        string args = $"/online /export-driver /destination:\"{destinationFolder}\"";
+        int code = await RunHiddenStreamingAsync("dism.exe", args, progress, cancellationToken);
+        return (code == 0, code == 0
+            ? $"Drivers backed up to: {destinationFolder}"
+            : $"DISM export-driver failed (exit {code}). Make sure you are running as Administrator.");
+    }
+
+    public async Task<(bool Succeeded, string Summary)> RestoreDriversAsync(
+        string sourceFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourceFolder) || !Directory.Exists(sourceFolder))
+        {
+            return (false, "Source driver backup folder does not exist.");
+        }
+
+        string infPattern = Path.Combine(sourceFolder, "*.inf");
+        progress?.Report($"[Driver Restore] Installing drivers from {sourceFolder}...");
+        string args = $"/add-driver \"{infPattern}\" /subdirs /install";
+        int code = await RunHiddenStreamingAsync("pnputil.exe", args, progress, cancellationToken);
+        // pnputil returns 0 (success) or 3010 (success, reboot required) or 259 (no more items / already up to date)
+        bool ok = code == 0 || code == 3010 || code == 259;
+        return (ok, ok
+            ? (code == 3010 ? "Drivers restored (reboot recommended)." : "Drivers restored successfully.")
+            : $"pnputil restore exited with code {code}. Make sure you are running as Administrator.");
+    }
+
+    public async Task<IReadOnlyList<DriverPackageInfo>> ScanOldDriverPackagesAsync(CancellationToken cancellationToken = default)
+    {
+        var (code, output) = await RunHiddenCaptureAsync("pnputil.exe", "/enum-drivers", cancellationToken);
+        if (code != 0)
+        {
+            return Array.Empty<DriverPackageInfo>();
+        }
+
+        return DriverStoreParser.ParsePnpUtilOutput(output);
+    }
+
+    public async Task<(bool Succeeded, string Summary)> DeleteOldDriverPackagesAsync(
+        IEnumerable<string> publishedInfNames,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var targets = publishedInfNames
+            .Where(n => !string.IsNullOrWhiteSpace(n) && n.StartsWith("oem", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".inf", StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (targets.Count == 0) return (false, "No valid oem*.inf packages selected.");
+
+        int ok = 0, skipped = 0;
+        foreach (var inf in targets)
+        {
+            // Intentionally NO /force flag so Windows refuses if the driver is currently in use!
+            progress?.Report($"[DriverStore] Removing unused old package {inf}...");
+            var (code, output) = await RunHiddenCaptureAsync("pnputil.exe", $"/delete-driver {inf}", cancellationToken);
+            if (code == 0)
+            {
+                ok++;
+                progress?.Report($"[DriverStore] ✓ Deleted {inf}");
+            }
+            else
+            {
+                skipped++;
+                progress?.Report($"[DriverStore] ↷ Skipped {inf} (in use or protected)");
+            }
+        }
+
+        return (ok > 0 || skipped == 0, $"DriverStore cleanup: {ok} deleted, {skipped} skipped (in use).");
+    }
+
+    public Task<IReadOnlyList<LargeFolderEntry>> ScanTopLargeFoldersAsync(
+        string rootPath,
+        int maxResults = 20,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run<IReadOnlyList<LargeFolderEntry>>(() =>
+        {
+            var results = new List<LargeFolderEntry>();
+            if (!Directory.Exists(rootPath)) return results;
+
+            string[] topDirs;
+            try
+            {
+                topDirs = Directory.GetDirectories(rootPath);
+            }
+            catch
+            {
+                return results;
+            }
+
+            foreach (var dir in topDirs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var attr = File.GetAttributes(dir);
+                    if ((attr & FileAttributes.ReparsePoint) != 0) continue;
+
+                    long size = CalculateDirectorySizeSafe(dir, maxDepth: 4, cancellationToken);
+                    if (size > 0)
+                    {
+                        results.Add(new LargeFolderEntry(dir, size));
+                    }
+                }
+                catch
+                {
+                    // Skip unreadable system directories.
+                }
+            }
+
+            return results
+                .OrderByDescending(r => r.SizeBytes)
+                .Take(maxResults)
+                .ToList();
+        }, cancellationToken);
+    }
+
+    public async Task<(bool Succeeded, string Summary)> RunWinSxSCleanupAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        progress?.Report("[WinSxS] Running DISM /Online /Cleanup-Image /StartComponentCleanup...");
+        int code = await RunHiddenStreamingAsync(
+            "dism.exe",
+            "/Online /Cleanup-Image /StartComponentCleanup",
+            progress,
+            cancellationToken);
+        return (code == 0, code == 0
+            ? "WinSxS component cleanup completed."
+            : $"DISM cleanup exited with code {code}.");
+    }
+
+    public Task<(bool Succeeded, string Summary)> CleanBrowserCachesAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var cacheDirs = new[]
+            {
+                Path.Combine(localAppData, "Google", "Chrome", "User Data", "Default", "Cache", "Cache_Data"),
+                Path.Combine(localAppData, "Google", "Chrome", "User Data", "Default", "Code Cache"),
+                Path.Combine(localAppData, "Microsoft", "Edge", "User Data", "Default", "Cache", "Cache_Data"),
+                Path.Combine(localAppData, "Microsoft", "Edge", "User Data", "Default", "Code Cache")
+            };
+
+            int filesDeleted = 0;
+            long bytesFreed = 0;
+
+            foreach (var dir in cacheDirs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!Directory.Exists(dir)) continue;
+
+                progress?.Report($"[Cache] Cleaning {dir}...");
+                try
+                {
+                    foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        try
+                        {
+                            long len = new FileInfo(file).Length;
+                            File.Delete(file);
+                            filesDeleted++;
+                            bytesFreed += len;
+                        }
+                        catch
+                        {
+                            // Skip locked files if browser is open.
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore inaccessible subdirectories.
+                }
+            }
+
+            double freedMb = bytesFreed / (1024.0 * 1024.0);
+            return (true, $"Browser cache cleaned: {filesDeleted} files (~{freedMb:F1} MB freed). Passwords/bookmarks untouched.");
+        }, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<UserFolderInfo>> GetUserFoldersInfoAsync(CancellationToken cancellationToken = default)
+    {
+        return Task.Run<IReadOnlyList<UserFolderInfo>>(() =>
+        {
+            string sysRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
+            var kinds = new[] { UserFolderKind.Desktop, UserFolderKind.Documents, UserFolderKind.Pictures };
+            var list = new List<UserFolderInfo>();
+
+            foreach (var kind in kinds)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string path = GetSpecialFolderPath(kind);
+                long size = Directory.Exists(path) ? CalculateDirectorySizeSafe(path, maxDepth: 5, cancellationToken) : 0;
+                bool nonSystem = !string.IsNullOrEmpty(path) &&
+                                 !path.StartsWith(sysRoot, StringComparison.OrdinalIgnoreCase);
+                list.Add(new UserFolderInfo
+                {
+                    Kind = kind,
+                    CurrentPath = path,
+                    SizeBytes = size,
+                    IsOnNonSystemDrive = nonSystem
+                });
+            }
+
+            return list;
+        }, cancellationToken);
+    }
+
+    public async Task<(bool Succeeded, string Summary)> BackupUserFoldersAsync(
+        IEnumerable<UserFolderKind> folders,
+        string destinationRoot,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationRoot))
+        {
+            return (false, "Destination folder is required.");
+        }
+
+        var selected = folders.Distinct().ToList();
+        if (selected.Count == 0) return (false, "No user folders selected.");
+
+        Directory.CreateDirectory(destinationRoot);
+        int ok = 0, fail = 0;
+
+        foreach (var kind in selected)
+        {
+            string src = GetSpecialFolderPath(kind);
+            if (string.IsNullOrWhiteSpace(src) || !Directory.Exists(src)) continue;
+
+            string dest = Path.Combine(destinationRoot, kind.ToString());
+            if (IsSameOrSubPath(src, dest))
+            {
+                progress?.Report($"[Backup] ✗ Skipped {kind}: destination is inside source folder.");
+                fail++;
+                continue;
+            }
+
+            Directory.CreateDirectory(dest);
+            progress?.Report($"[Backup] Copying {kind} ({src} -> {dest})...");
+            int code = await RunRobocopyAsync(src, dest, progress, cancellationToken);
+            if (code >= 0 && code < 8)
+            {
+                ok++;
+                progress?.Report($"[Backup] ✓ {kind} backed up.");
+            }
+            else
+            {
+                fail++;
+                progress?.Report($"[Backup] ✗ {kind} robocopy error (code {code}).");
+            }
+        }
+
+        return (fail == 0 && ok > 0, $"User folder backup finished: {ok} succeeded, {fail} failed.");
+    }
+
+    public async Task<(bool Succeeded, string Summary)> RelocateUserFolderAsync(
+        UserFolderKind folder,
+        string newTargetPath,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(newTargetPath))
+        {
+            return (false, "Target path is required.");
+        }
+
+        string fullTarget = Path.GetFullPath(newTargetPath.Trim());
+        string? root = Path.GetPathRoot(fullTarget);
+        if (string.Equals(fullTarget.TrimEnd('\\'), root?.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, "Target path cannot be a bare drive root (use a subfolder like D:\\Users\\Name\\Desktop).");
+        }
+
+        string currentSrc = GetSpecialFolderPath(folder);
+        if (string.Equals(Path.GetFullPath(currentSrc).TrimEnd('\\'), fullTarget.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        {
+            return (false, $"{folder} is already located at {fullTarget}.");
+        }
+
+        if (IsSameOrSubPath(currentSrc, fullTarget))
+        {
+            return (false, "Target path cannot be inside the current folder.");
+        }
+
+        Directory.CreateDirectory(fullTarget);
+        progress?.Report($"[Relocate] Copying {folder} files to {fullTarget} (original files preserved until verified)...");
+        int copyCode = await RunRobocopyAsync(currentSrc, fullTarget, progress, cancellationToken);
+        if (copyCode < 0 || copyCode >= 8)
+        {
+            return (false, $"File copy failed (robocopy exit {copyCode}). Folder location was NOT changed.");
+        }
+
+        // Update Known Folder via Shell API + Registry User Shell Folders.
+        Guid folderId = folder switch
+        {
+            UserFolderKind.Desktop => FolderIdDesktop,
+            UserFolderKind.Documents => FolderIdDocuments,
+            _ => FolderIdPictures
+        };
+
+        int hr = SHSetKnownFolderPath(ref folderId, 0, IntPtr.Zero, fullTarget);
+        if (hr != 0)
+        {
+            // Fallback: update User Shell Folders registry directly.
+            string regName = folder switch
+            {
+                UserFolderKind.Desktop => "Desktop",
+                UserFolderKind.Documents => "Personal",
+                _ => "My Pictures"
+            };
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", writable: true);
+            key?.SetValue(regName, fullTarget, RegistryValueKind.ExpandString);
+        }
+
+        progress?.Report($"[Relocate] ✓ {folder} now points to {fullTarget}. (Original files in {currentSrc} were kept safely as backup.)");
+        return (true, $"{folder} relocated to {fullTarget}. Re-login or restart Explorer if icons don't refresh immediately.");
+    }
+
+    public async Task<PingTestResult> RunPingTestAsync(
+        string host,
+        int count = 4,
+        CancellationToken cancellationToken = default)
+    {
+        string target = string.IsNullOrWhiteSpace(host) ? "1.1.1.1" : host.Trim();
+        int sent = Math.Clamp(count, 1, 10);
+        int received = 0;
+        long min = long.MaxValue, max = 0, sum = 0;
+
+        try
+        {
+            using var ping = new Ping();
+            for (int i = 0; i < sent; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var reply = await ping.SendPingAsync(target, 2000);
+                if (reply.Status == IPStatus.Success)
+                {
+                    received++;
+                    long ms = reply.RoundtripTime;
+                    if (ms < min) min = ms;
+                    if (ms > max) max = ms;
+                    sum += ms;
+                }
+            }
+
+            if (received == 0)
+            {
+                return new PingTestResult(target, sent, 0, 0, 0, 0, "Request timed out (100% loss).");
+            }
+
+            return new PingTestResult(target, sent, received, min, sum / received, max);
+        }
+        catch (Exception ex)
+        {
+            return new PingTestResult(target, sent, 0, 0, 0, 0, ex.Message);
+        }
+    }
+
+    public async Task<IReadOnlyList<WifiProfileInfo>> GetSavedWifiProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        var results = new List<WifiProfileInfo>();
+        var (code, listOut) = await RunHiddenCaptureAsync("netsh.exe", "wlan show profiles", cancellationToken);
+        if (code != 0 || string.IsNullOrWhiteSpace(listOut))
+        {
+            return results;
+        }
+
+        var profileNames = new List<string>();
+        foreach (var rawLine in listOut.Split('\n'))
+        {
+            int idx = rawLine.IndexOf(':');
+            if (idx <= 0) continue;
+            string left = rawLine[..idx];
+            if (left.Contains("Profile", StringComparison.OrdinalIgnoreCase) ||
+                left.Contains("設定檔", StringComparison.Ordinal) ||
+                left.Contains("プロファイル", StringComparison.Ordinal))
+            {
+                string name = rawLine[(idx + 1)..].Trim();
+                if (!string.IsNullOrEmpty(name) && !profileNames.Contains(name, StringComparer.Ordinal))
+                {
+                    profileNames.Add(name);
+                }
+            }
+        }
+
+        foreach (var ssid in profileNames)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (pCode, detail) = await RunHiddenCaptureAsync("netsh.exe", $"wlan show profile name=\"{ssid.Replace("\"", "")}\" key=clear", cancellationToken);
+            if (pCode != 0) continue;
+
+            string sec = "—";
+            string pwd = "(Open / Protected)";
+            foreach (var rawLine in detail.Split('\n'))
+            {
+                int idx = rawLine.IndexOf(':');
+                if (idx <= 0) continue;
+                string k = rawLine[..idx].Trim();
+                string v = rawLine[(idx + 1)..].Trim();
+                if (k.Contains("Authentication", StringComparison.OrdinalIgnoreCase) ||
+                    k.Contains("驗證", StringComparison.Ordinal) ||
+                    k.Contains("認証", StringComparison.Ordinal))
+                {
+                    sec = v;
+                }
+                else if (k.Contains("Key Content", StringComparison.OrdinalIgnoreCase) ||
+                         k.Contains("金鑰內容", StringComparison.Ordinal) ||
+                         k.Contains("主要なコンテンツ", StringComparison.Ordinal))
+                {
+                    pwd = v;
+                }
+            }
+
+            results.Add(new WifiProfileInfo(ssid, sec, pwd));
+        }
+
+        return results;
+    }
+
+    private static string GetSpecialFolderPath(UserFolderKind kind) => kind switch
+    {
+        UserFolderKind.Desktop => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        UserFolderKind.Documents => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        _ => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)
+    };
+
+    private static bool IsSameOrSubPath(string parentPath, string candidateChild)
+    {
+        string p = Path.GetFullPath(parentPath).TrimEnd('\\') + "\\";
+        string c = Path.GetFullPath(candidateChild).TrimEnd('\\') + "\\";
+        return c.StartsWith(p, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static long CalculateDirectorySizeSafe(string dir, int maxDepth, CancellationToken ct)
+    {
+        if (maxDepth < 0) return 0;
+        long total = 0;
+
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(dir))
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    total += new FileInfo(file).Length;
+                }
+                catch
+                {
+                    // Ignore locked or deleted files.
+                }
+            }
+
+            if (maxDepth == 0) return total;
+
+            foreach (var sub in Directory.EnumerateDirectories(dir))
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    var attr = File.GetAttributes(sub);
+                    if ((attr & FileAttributes.ReparsePoint) != 0) continue;
+                    total += CalculateDirectorySizeSafe(sub, maxDepth - 1, ct);
+                }
+                catch
+                {
+                    // Skip inaccessible directories.
+                }
+            }
+        }
+        catch
+        {
+            // Ignore access denied.
+        }
+
+        return total;
+    }
+
+    private static async Task<List<SystemEventSummary>> QueryRecentSystemCriticalEventsAsync(CancellationToken ct)
+    {
+        var list = new List<SystemEventSummary>();
+        // Last 7 days (604800000 ms), Level 1 (Critical) or 2 (Error), top 10 newest.
+        const string args = "qe System \"/q:*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 604800000]]]\" /c:10 /rd:true /f:text";
+        var (code, output) = await RunHiddenCaptureAsync("wevtutil.exe", args, ct);
+        if (code != 0 || string.IsNullOrWhiteSpace(output)) return list;
+
+        DateTime time = DateTime.Now;
+        string source = "";
+        int eventId = 0;
+        string level = "Error";
+        string desc = "";
+        bool inEvent = false;
+
+        void Commit()
+        {
+            if (inEvent && (!string.IsNullOrWhiteSpace(source) || eventId > 0))
+            {
+                string summary = string.IsNullOrWhiteSpace(desc) ? "(No description)" : desc.Trim();
+                if (summary.Length > 140) summary = summary[..140] + "...";
+                list.Add(new SystemEventSummary(time, source, eventId, level, summary));
+            }
+            inEvent = false;
+            source = "";
+            eventId = 0;
+            level = "Error";
+            desc = "";
+        }
+
+        foreach (var raw in output.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.StartsWith("Event[", StringComparison.OrdinalIgnoreCase))
+            {
+                Commit();
+                inEvent = true;
+                continue;
+            }
+
+            if (!inEvent) continue;
+
+            if (line.StartsWith("Source:", StringComparison.OrdinalIgnoreCase))
+                source = line[7..].Trim();
+            else if (line.StartsWith("Date:", StringComparison.OrdinalIgnoreCase) && DateTime.TryParse(line[5..].Trim(), out var dt))
+                time = dt;
+            else if (line.StartsWith("Event ID:", StringComparison.OrdinalIgnoreCase) && int.TryParse(line[9..].Trim(), out var eid))
+                eventId = eid;
+            else if (line.StartsWith("Level:", StringComparison.OrdinalIgnoreCase))
+                level = line[6..].Trim();
+            else if (line.StartsWith("Description:", StringComparison.OrdinalIgnoreCase))
+                desc = line[12..].Trim();
+            else if (!string.IsNullOrEmpty(line) && string.IsNullOrEmpty(desc) && !line.Contains(':'))
+                desc = line;
+        }
+        Commit();
+
+        return list;
+    }
+
+    private static Task<int> RunRobocopyAsync(string src, string dest, IProgress<string>? progress, CancellationToken ct)
+    {
+        string args = $"\"{src.TrimEnd('\\')}\" \"{dest.TrimEnd('\\')}\" /E /R:1 /W:1 /MT:4 /NP /NFL /NDL /NJH";
+        return RunHiddenStreamingAsync("robocopy.exe", args, progress, ct);
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunHiddenCaptureAsync(string fileName, string arguments, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = fileName,
+            Arguments = arguments,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        try
+        {
+            using var proc = Process.Start(psi);
+            if (proc is null) return (-1, "");
+            var stdoutTask = proc.StandardOutput.ReadToEndAsync(ct);
+            var stderrTask = proc.StandardError.ReadToEndAsync(ct);
+            await proc.WaitForExitAsync(ct);
+            string stdout = await stdoutTask;
+            string stderr = await stderrTask;
+            return (proc.ExitCode, string.IsNullOrWhiteSpace(stdout) ? stderr : stdout);
+        }
+        catch
+        {
+            return (-1, "");
+        }
+    }
+
+    private static async Task<int> RunHiddenStreamingAsync(string fileName, string arguments, IProgress<string>? progress, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo
+        {
+            FileName = fileName,
+            Arguments = arguments,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+
+        try
+        {
+            using var proc = Process.Start(psi);
+            if (proc is null) return -1;
+
+            var t1 = Task.Run(async () =>
+            {
+                while (!proc.StandardOutput.EndOfStream)
+                {
+                    string? line = await proc.StandardOutput.ReadLineAsync(ct);
+                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line.Trim());
+                }
+            }, ct);
+
+            var t2 = Task.Run(async () =>
+            {
+                while (!proc.StandardError.EndOfStream)
+                {
+                    string? line = await proc.StandardError.ReadLineAsync(ct);
+                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line.Trim());
+                }
+            }, ct);
+
+            await Task.WhenAll(t1, t2, proc.WaitForExitAsync(ct));
+            return proc.ExitCode;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
+}

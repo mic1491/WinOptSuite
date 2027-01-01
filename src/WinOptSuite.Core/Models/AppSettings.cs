@@ -19,11 +19,14 @@ public sealed class TraySettings
     public bool StartWithWindowsHidden { get; set; }
     public bool MinimizeToTrayOnClose { get; set; } = true;
     public bool AutoSwitchLaptopPowerOnAcChange { get; set; } = true;
+    public bool EnableHealthAlerts { get; set; } = true;
+    public bool EnableGameFocusMode { get; set; }
 }
 
 public sealed class AppSettings
 {
     public string Language { get; set; } = "zh-TW";
+    public bool DarkMode { get; set; }
     public int DesktopMonitorTimeoutMinutes { get; set; } = 15;
     public int DesktopSleepTimeoutMinutes { get; set; } = 0;
     public bool CreateRestorePointBeforeApply { get; set; } = true;

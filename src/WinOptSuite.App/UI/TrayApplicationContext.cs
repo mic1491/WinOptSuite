@@ -1,5 +1,7 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using WinOptSuite.Core.Interfaces;
@@ -12,6 +14,21 @@ namespace WinOptSuite.App.UI;
 public sealed class TrayApplicationContext : ApplicationContext
 {
     public const string PipeName = "WinOptSuite.SingleInstance.Pipe";
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
 
     private readonly IHardwareDetector _hardwareDetector;
     private readonly IRegistryService _registry;
@@ -28,6 +45,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly ILiveMonitorService _liveMonitor;
     private readonly IMaintenanceService _maintenanceService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly IITClinicService _itClinicService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _initialDryRun;
@@ -47,14 +65,18 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _pollTimer;
     private readonly CancellationTokenSource _pipeCts = new();
     private readonly SynchronizationContext? _uiSyncContext;
+    private readonly Dictionary<string, DateTime> _lastHealthAlertsUtc = new(StringComparer.OrdinalIgnoreCase);
 
     private MainForm? _mainForm;
     private bool _isExiting;
     private bool _isCleaning;
     private bool _lastAcState;
     private bool _isLaptopDevice;
+    private bool _inFullscreenFocus;
+    private ActionSnapshot? _preFocusPowerSnapshot;
     private DateTime? _lastThresholdCleanUtc;
     private DateTime? _lastScheduledCleanUtc;
+    private DateTime _lastHealthCheckUtc = DateTime.MinValue;
     private MemoryCleanResult? _lastCleanResult;
     private int _currentCpuPercent;
     private int _currentRamPercent;
@@ -75,6 +97,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         ILiveMonitorService liveMonitor,
         IMaintenanceService maintenanceService,
         IAppUpdateService appUpdateService,
+        IITClinicService itClinicService,
         ILocalizationService localization,
         AppSettings settings,
         bool startHiddenInTray,
@@ -95,6 +118,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _liveMonitor = liveMonitor;
         _maintenanceService = maintenanceService;
         _appUpdateService = appUpdateService;
+        _itClinicService = itClinicService;
         _loc = localization;
         _settings = settings;
         _initialDryRun = initialDryRun;
@@ -281,6 +305,7 @@ public sealed class TrayApplicationContext : ApplicationContext
                 _liveMonitor,
                 _maintenanceService,
                 _appUpdateService,
+                _itClinicService,
                 _loc,
                 _settings,
                 _initialDryRun);
@@ -337,14 +362,113 @@ public sealed class TrayApplicationContext : ApplicationContext
         UpdateMetricVisuals(cpuPercent, ram);
         _mainForm?.UpdateLiveMetrics(cpuPercent, ram);
 
+        await EvaluateGameFocusModeAsync();
+
         var nowUtc = DateTime.UtcNow;
-        if (MemoryMonitorPolicy.ShouldTriggerThresholdClean(ram.UsedPercent, _settings.Tray, _lastThresholdCleanUtc, nowUtc))
+        if (!_inFullscreenFocus)
         {
-            await RunMemoryCleanAsync(MemoryCleanTrigger.Threshold, showBalloon: false);
+            if (MemoryMonitorPolicy.ShouldTriggerThresholdClean(ram.UsedPercent, _settings.Tray, _lastThresholdCleanUtc, nowUtc))
+            {
+                await RunMemoryCleanAsync(MemoryCleanTrigger.Threshold, showBalloon: false);
+            }
+            else if (MemoryMonitorPolicy.ShouldTriggerScheduledClean(_settings.Tray, _lastScheduledCleanUtc, nowUtc))
+            {
+                await RunMemoryCleanAsync(MemoryCleanTrigger.Scheduled, showBalloon: false);
+            }
         }
-        else if (MemoryMonitorPolicy.ShouldTriggerScheduledClean(_settings.Tray, _lastScheduledCleanUtc, nowUtc))
+
+        if (_settings.Tray.EnableHealthAlerts && (nowUtc - _lastHealthCheckUtc).TotalMinutes >= 30)
         {
-            await RunMemoryCleanAsync(MemoryCleanTrigger.Scheduled, showBalloon: false);
+            _lastHealthCheckUtc = nowUtc;
+            _ = CheckProactiveHealthAlertsAsync(nowUtc);
+        }
+    }
+
+    private async Task EvaluateGameFocusModeAsync()
+    {
+        bool enabled = _settings.Tray.EnableGameFocusMode;
+        bool isFullscreen = enabled && IsForegroundWindowFullscreenApp();
+
+        if (isFullscreen && !_inFullscreenFocus)
+        {
+            _inFullscreenFocus = true;
+            try
+            {
+                _preFocusPowerSnapshot = await _power.CaptureSnapshotAsync(PowerActionType.DesktopHighPerformance);
+                await _power.ApplyAsync(PowerActionType.DesktopHighPerformance, _settings);
+            }
+            catch
+            {
+                // Ignore if unprivileged.
+            }
+        }
+        else if (!isFullscreen && _inFullscreenFocus)
+        {
+            _inFullscreenFocus = false;
+            if (_preFocusPowerSnapshot is not null)
+            {
+                try
+                {
+                    await _power.RestoreAsync(_preFocusPowerSnapshot);
+                }
+                catch
+                {
+                    // Ignore restore failure.
+                }
+                _preFocusPowerSnapshot = null;
+            }
+        }
+    }
+
+    private static bool IsForegroundWindowFullscreenApp()
+    {
+        try
+        {
+            IntPtr hwnd = GetForegroundWindow();
+            if (hwnd == IntPtr.Zero) return false;
+
+            var sb = new StringBuilder(64);
+            _ = GetClassName(hwnd, sb, sb.Capacity);
+            string cls = sb.ToString();
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+            {
+                return false;
+            }
+
+            if (!GetWindowRect(hwnd, out var rect)) return false;
+            var bounds = Screen.FromHandle(hwnd).Bounds;
+            return rect.Left <= bounds.Left && rect.Top <= bounds.Top &&
+                   rect.Right >= bounds.Right && rect.Bottom >= bounds.Bottom;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private async Task CheckProactiveHealthAlertsAsync(DateTime nowUtc)
+    {
+        try
+        {
+            var snap = await _liveMonitor.CaptureSnapshotAsync(refreshSlowStorageAndBattery: true);
+            var alerts = HealthAlertEvaluator.Evaluate(snap);
+            foreach (var alert in alerts)
+            {
+                if (_lastHealthAlertsUtc.TryGetValue(alert.AlertKey, out var last) &&
+                    (nowUtc - last).TotalHours < 24)
+                {
+                    continue;
+                }
+
+                _lastHealthAlertsUtc[alert.AlertKey] = nowUtc;
+                string body = _loc.T(alert.MessageKey, alert.Args);
+                var icon = alert.Severity == "Critical" ? ToolTipIcon.Error : ToolTipIcon.Warning;
+                PostToUi(() => _primaryNotifyIcon.ShowBalloonTip(5000, _loc.T("alert.balloon_title"), body, icon));
+            }
+        }
+        catch
+        {
+            // Keep background alert check silent on error.
         }
     }
 

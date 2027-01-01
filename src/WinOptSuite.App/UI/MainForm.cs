@@ -25,6 +25,7 @@ public sealed class MainForm : Form
     private readonly ILiveMonitorService _liveMonitor;
     private readonly IMaintenanceService _maintenanceService;
     private readonly IAppUpdateService _appUpdateService;
+    private readonly IITClinicService _itClinicService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _isAdmin;
@@ -54,6 +55,7 @@ public sealed class MainForm : Form
     private Button _btnRelaunchAdmin = null!;
     private Button _btnRefreshHw = null!;
     private Button _btnCheckUpdate = null!;
+    private Button _btnThemeToggle = null!;
     private Label _lblLang = null!;
     private ComboBox _cmbLang = null!;
     private Label _lblRecommendBanner = null!;
@@ -66,10 +68,12 @@ public sealed class MainForm : Form
     private TabPage _tabTweaks = null!;
     private TabPage _tabMonitor = null!;
     private TabPage _tabTools = null!;
+    private TabPage _tabClinic = null!;
     private TabPage _tabStartup = null!;
     private TabPage _tabAppx = null!;
     private TabPage _tabTray = null!;
     private TabPage _tabHistory = null!;
+    private ITClinicPanel _clinicPanel = null!;
 
     // Overview hardware cards
     private readonly Dictionary<string, (Label Title, Label Value, Label Sub)> _hwCards = new();
@@ -156,6 +160,8 @@ public sealed class MainForm : Form
     private CheckBox _chkAutostartHidden = null!;
     private CheckBox _chkMinimizeOnClose = null!;
     private CheckBox _chkLaptopAutoPower = null!;
+    private CheckBox _chkEnableHealthAlerts = null!;
+    private CheckBox _chkEnableGameFocus = null!;
     private Button _btnSaveTray = null!;
 
     // History tab
@@ -178,6 +184,7 @@ public sealed class MainForm : Form
         ILiveMonitorService liveMonitor,
         IMaintenanceService maintenanceService,
         IAppUpdateService appUpdateService,
+        IITClinicService itClinicService,
         ILocalizationService localization,
         AppSettings settings,
         bool initialDryRun)
@@ -193,6 +200,7 @@ public sealed class MainForm : Form
         _liveMonitor = liveMonitor;
         _maintenanceService = maintenanceService;
         _appUpdateService = appUpdateService;
+        _itClinicService = itClinicService;
         _loc = localization;
         _settings = settings;
         _isAdmin = ElevationHelper.IsAdministrator();
@@ -206,6 +214,10 @@ public sealed class MainForm : Form
         ApplyFontForLocale(_loc.CurrentLanguage);
         ApplyLocalization();
         LoadSettingsIntoControls();
+        if (_settings.DarkMode)
+        {
+            ThemeManager.ApplyTheme(this, dark: true);
+        }
         UpdateLiveMetrics(_hardwareDetector.GetCurrentCpuUsagePercent(), _hardwareDetector.GetCurrentRamInfo());
         LoadHistoryList();
 
@@ -359,6 +371,7 @@ public sealed class MainForm : Form
         // Header bar
         var header = new TableLayoutPanel
         {
+            Tag = "header",
             Dock = DockStyle.Top,
             AutoSize = true,
             ColumnCount = 2,
@@ -366,8 +379,8 @@ public sealed class MainForm : Form
             Padding = new Padding(16, 12, 16, 12),
             Margin = new Padding(0, 0, 0, 8)
         };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
 
         var titleStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Dock = DockStyle.Fill, Margin = new Padding(0) };
         _lblTitle = new Label { AutoSize = true, ForeColor = Color.White, Font = new Font("Microsoft JhengHei UI", 16f, FontStyle.Bold), Margin = new Padding(0) };
@@ -404,6 +417,16 @@ public sealed class MainForm : Form
         };
 
         _lblLang = new Label { AutoSize = true, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter, Margin = new Padding(6, 10, 2, 4) };
+        _btnThemeToggle = new Button { AutoSize = true, BackColor = Color.FromArgb(46, 86, 138), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(4, 5, 4, 4) };
+        _btnThemeToggle.FlatAppearance.BorderSize = 0;
+        _btnThemeToggle.Click += (_, _) =>
+        {
+            _settings.DarkMode = !_settings.DarkMode;
+            _settingsStore.Save(_settings);
+            ThemeManager.ApplyTheme(this, _settings.DarkMode);
+            _btnThemeToggle.Text = _settings.DarkMode ? _loc.T("app.light_mode") : _loc.T("app.dark_mode");
+        };
+
         _btnCheckUpdate = new Button { AutoSize = true, BackColor = Color.FromArgb(46, 86, 138), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(4, 5, 4, 4) };
         _btnCheckUpdate.FlatAppearance.BorderSize = 0;
         _btnCheckUpdate.Click += async (_, _) => await CheckForUpdatesInteractiveAsync();
@@ -433,6 +456,7 @@ public sealed class MainForm : Form
 
         rightControls.Controls.Add(_cmbLang);
         rightControls.Controls.Add(_lblLang);
+        rightControls.Controls.Add(_btnThemeToggle);
         rightControls.Controls.Add(_btnCheckUpdate);
         rightControls.Controls.Add(_btnRefreshHw);
         rightControls.Controls.Add(_btnRelaunchAdmin);
@@ -457,6 +481,7 @@ public sealed class MainForm : Form
         _tabTweaks = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabMonitor = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabTools = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
+        _tabClinic = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabStartup = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabAppx = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabTray = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
@@ -466,17 +491,33 @@ public sealed class MainForm : Form
         BuildTweaksTab();
         BuildMonitorTab();
         BuildToolsTab();
+        _clinicPanel = new ITClinicPanel(
+            _itClinicService,
+            _loc,
+            () => _isAdmin,
+            async () =>
+            {
+                var snap = await _liveMonitor.CaptureSnapshotAsync(refreshSlowStorageAndBattery: true);
+                return (_profile, snap, _startupItems.Count(s => s.IsEnabled), GetVersionTag());
+            },
+            ExportProfileInteractive,
+            ImportProfileInteractive);
+        _tabClinic.Controls.Add(_clinicPanel);
         BuildStartupTab();
         BuildAppxTab();
         BuildTrayTab();
         BuildHistoryTab();
 
-        _tabs.TabPages.AddRange(new[] { _tabOverview, _tabTweaks, _tabMonitor, _tabTools, _tabStartup, _tabAppx, _tabTray, _tabHistory });
+        _tabs.TabPages.AddRange(new[] { _tabOverview, _tabTweaks, _tabMonitor, _tabTools, _tabClinic, _tabStartup, _tabAppx, _tabTray, _tabHistory });
         _tabs.SelectedIndexChanged += async (_, _) =>
         {
             if (_tabs.SelectedTab == _tabMonitor)
             {
                 await PollLiveMonitorAsync(forceSlowRefresh: _lastMonitorSnapshot is null);
+            }
+            else if (_tabs.SelectedTab == _tabClinic)
+            {
+                await _clinicPanel.OnTabActivatedAsync();
             }
         };
         root.Controls.Add(_tabs, 0, 2);
@@ -932,13 +973,15 @@ public sealed class MainForm : Form
         _chkCleanStandby = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
         _chkAutostartHidden = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
         _chkMinimizeOnClose = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkLaptopAutoPower = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 8) };
+        _chkLaptopAutoPower = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
+        _chkEnableHealthAlerts = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
+        _chkEnableGameFocus = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 8) };
 
         _btnSaveTray = MakeToolbarButton(Color.FromArgb(16, 137, 62));
         _btnSaveTray.Height = 34;
         _btnSaveTray.Click += async (_, _) => await SaveTraySettingsAsync();
 
-        stack.Controls.AddRange(new Control[] { displayModeRow, schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _btnSaveTray });
+        stack.Controls.AddRange(new Control[] { displayModeRow, schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _chkEnableHealthAlerts, _chkEnableGameFocus, _btnSaveTray });
         settingsBox.Controls.Add(stack);
         panel.Controls.Add(settingsBox);
 
@@ -1036,6 +1079,7 @@ public sealed class MainForm : Form
         _btnCheckUpdate.Text = _latestAvailableUpdate is { UpdateAvailable: true }
             ? _loc.T("update.new_badge_btn", _latestAvailableUpdate.LatestVersion)
             : _loc.T("update.check_btn");
+        _btnThemeToggle.Text = _settings.DarkMode ? _loc.T("app.light_mode") : _loc.T("app.dark_mode");
         _lblLang.Text = _loc.T("app.language");
         _lblAdminWarnBanner.Text = _loc.T("overview.need_admin_warn");
 
@@ -1043,6 +1087,8 @@ public sealed class MainForm : Form
         _tabTweaks.Text = _loc.T("tab.tweaks");
         _tabMonitor.Text = _loc.T("tab.monitor");
         _tabTools.Text = _loc.T("tab.tools");
+        _tabClinic.Text = _loc.T("tab.clinic");
+        _clinicPanel.ApplyLocalization();
         _tabStartup.Text = _loc.T("tab.startup");
         _tabAppx.Text = _loc.T("tab.appx");
         _tabTray.Text = _loc.T("tab.tray");
@@ -1159,6 +1205,8 @@ public sealed class MainForm : Form
         _chkAutostartHidden.Text = _loc.T("tray.autostart_hidden");
         _chkMinimizeOnClose.Text = _loc.T("tray.minimize_on_close");
         _chkLaptopAutoPower.Text = _loc.T("tray.laptop_auto_power");
+        _chkEnableHealthAlerts.Text = _loc.T("tray.enable_health_alerts");
+        _chkEnableGameFocus.Text = _loc.T("tray.enable_game_focus");
         _btnSaveTray.Text = _loc.T("tray.save_btn");
         if (_trayContext.LastCleanResult is null)
         {
@@ -1220,6 +1268,8 @@ public sealed class MainForm : Form
         _chkCleanStandby.Checked = _settings.Tray.CleanStandbyList;
         _chkMinimizeOnClose.Checked = _settings.Tray.MinimizeToTrayOnClose;
         _chkLaptopAutoPower.Checked = _settings.Tray.AutoSwitchLaptopPowerOnAcChange;
+        _chkEnableHealthAlerts.Checked = _settings.Tray.EnableHealthAlerts;
+        _chkEnableGameFocus.Checked = _settings.Tray.EnableGameFocusMode;
         _suppressUiEvents = false;
     }
 
@@ -1549,6 +1599,8 @@ public sealed class MainForm : Form
         _settings.Tray.StartWithWindowsHidden = _chkAutostartHidden.Checked;
         _settings.Tray.MinimizeToTrayOnClose = _chkMinimizeOnClose.Checked;
         _settings.Tray.AutoSwitchLaptopPowerOnAcChange = _chkLaptopAutoPower.Checked;
+        _settings.Tray.EnableHealthAlerts = _chkEnableHealthAlerts.Checked;
+        _settings.Tray.EnableGameFocusMode = _chkEnableGameFocus.Checked;
 
         _settingsStore.Save(_settings);
         _trayContext.ResetScheduledClock();
@@ -1932,6 +1984,80 @@ public sealed class MainForm : Form
                     ? _loc.T("update.new_badge_btn", _latestAvailableUpdate.LatestVersion)
                     : _loc.T("update.check_btn");
             }
+        }
+    }
+
+    private void ExportProfileInteractive()
+    {
+        try
+        {
+            using var sfd = new SaveFileDialog
+            {
+                Filter = "WinOptSuite Profile (*.json)|*.json",
+                FileName = $"WinOptSuite_Profile_{_selectedMode}_{DateTime.Now:yyyyMMdd}.json"
+            };
+            if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+            var profile = new OptimizationProfile
+            {
+                ProfileName = Path.GetFileNameWithoutExtension(sfd.FileName),
+                Version = GetVersionTag().TrimStart('v'),
+                ExportedAtUtc = DateTime.UtcNow,
+                Mode = _selectedMode,
+                SelectedTweakIds = _tweakCheckedState.Where(kv => kv.Value).Select(kv => kv.Key).ToList(),
+                DesktopMonitorTimeoutMinutes = _settings.DesktopMonitorTimeoutMinutes,
+                DesktopSleepTimeoutMinutes = _settings.DesktopSleepTimeoutMinutes,
+                Tray = _settings.Tray
+            };
+
+            File.WriteAllText(sfd.FileName, ProfileSerializer.Serialize(profile));
+            _clinicPanel.AppendLog(_loc.T("clinic.profile_exported", sfd.FileName));
+            MessageBox.Show(this, _loc.T("clinic.profile_exported", sfd.FileName), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void ImportProfileInteractive()
+    {
+        try
+        {
+            using var ofd = new OpenFileDialog { Filter = "WinOptSuite Profile (*.json)|*.json" };
+            if (ofd.ShowDialog(this) != DialogResult.OK) return;
+
+            var imported = ProfileSerializer.Deserialize(File.ReadAllText(ofd.FileName));
+            if (imported is null)
+            {
+                MessageBox.Show(this, "Invalid profile JSON file.", _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            SelectMode(imported.Mode, logChange: false);
+            var idSet = new HashSet<string>(imported.SelectedTweakIds, StringComparer.OrdinalIgnoreCase);
+            foreach (var key in _tweakCheckedState.Keys.ToList())
+            {
+                _tweakCheckedState[key] = idSet.Contains(key);
+            }
+            RebuildTweakListView();
+
+            _settings.DesktopMonitorTimeoutMinutes = imported.DesktopMonitorTimeoutMinutes;
+            _settings.DesktopSleepTimeoutMinutes = imported.DesktopSleepTimeoutMinutes;
+            if (imported.Tray is not null)
+            {
+                _settings.Tray = imported.Tray;
+            }
+            _settingsStore.Save(_settings);
+            LoadSettingsIntoControls();
+
+            string msg = _loc.T("clinic.profile_imported", imported.ProfileName, GetModeDisplayName(imported.Mode), imported.SelectedTweakIds.Count);
+            _clinicPanel.AppendLog(msg);
+            MessageBox.Show(this, msg, _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 

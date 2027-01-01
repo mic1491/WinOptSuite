@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using System.Windows.Forms;
 using WinOptSuite.App.Services.Windows;
 using WinOptSuite.App.UI;
+using WinOptSuite.Core.Models;
 using WinOptSuite.Core.Services;
 
 namespace WinOptSuite.App;
@@ -15,26 +16,12 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        bool startHiddenInTray = args.Any(a => string.Equals(a, "--tray", StringComparison.OrdinalIgnoreCase));
-        bool initialDryRun = args.Any(a => string.Equals(a, "--dry-run", StringComparison.OrdinalIgnoreCase));
-
-        using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
-        if (!isFirstInstance)
-        {
-            if (!startHiddenInTray)
-            {
-                SignalExistingInstance();
-            }
-            return;
-        }
-
-        ApplicationConfiguration.Initialize();
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        var cli = CliArgumentParser.Parse(args);
 
         var settingsStore = new JsonSettingsStore(JsonSettingsStore.DefaultPath);
         var backupStore = new JsonBackupStore(JsonBackupStore.DefaultPath);
         var settings = settingsStore.Load();
-        if (initialDryRun)
+        if (cli.DryRun)
         {
             settings.DryRunMode = true;
         }
@@ -46,6 +33,38 @@ internal static class Program
         var powerConfig = new WindowsPowerConfigService();
         var restorePoints = new WindowsRestorePointService();
         var tempCleanup = new WindowsTempCleanupService();
+
+        // Headless unattended CLI mode: WinOptSuite.exe --apply safe --silent [--dry-run]
+        // or: WinOptSuite.exe --profile "path\to\profile.json" --silent
+        if (cli.SilentApply && (cli.ApplyMode.HasValue || !string.IsNullOrWhiteSpace(cli.ImportProfilePath)))
+        {
+            RunSilentCliAsync(
+                cli,
+                settings,
+                localization,
+                hardwareDetector,
+                registryService,
+                serviceControl,
+                powerConfig,
+                restorePoints,
+                tempCleanup,
+                backupStore).GetAwaiter().GetResult();
+            return;
+        }
+
+        using var mutex = new Mutex(initiallyOwned: true, MutexName, out bool isFirstInstance);
+        if (!isFirstInstance)
+        {
+            if (!cli.StartHiddenInTray)
+            {
+                SignalExistingInstance();
+            }
+            return;
+        }
+
+        ApplicationConfiguration.Initialize();
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+
         var memoryCleaner = new WindowsMemoryCleaner(hardwareDetector);
         var startupManager = new WindowsStartupManager();
         var appxManager = new WindowsAppxManager();
@@ -53,6 +72,7 @@ internal static class Program
         using var liveMonitor = new WindowsLiveMonitorService(hardwareDetector);
         var maintenanceService = new WindowsMaintenanceService();
         var appUpdateService = new WindowsAppUpdateService();
+        var itClinicService = new WindowsITClinicService();
 
         using var context = new TrayApplicationContext(
             hardwareDetector,
@@ -70,12 +90,68 @@ internal static class Program
             liveMonitor,
             maintenanceService,
             appUpdateService,
+            itClinicService,
             localization,
             settings,
-            startHiddenInTray,
-            initialDryRun);
+            cli.StartHiddenInTray,
+            cli.DryRun);
 
         Application.Run(context);
+    }
+
+    private static async Task RunSilentCliAsync(
+        CliLaunchOptions cli,
+        AppSettings settings,
+        LocalizationService localization,
+        WindowsHardwareDetector hardwareDetector,
+        WindowsRegistryService registryService,
+        WindowsServiceControlService serviceControl,
+        WindowsPowerConfigService powerConfig,
+        WindowsRestorePointService restorePoints,
+        WindowsTempCleanupService tempCleanup,
+        JsonBackupStore backupStore)
+    {
+        var profile = await hardwareDetector.DetectAsync();
+        OptimizationMode mode = cli.ApplyMode ?? HardwareAdvisor.RecommendMode(profile);
+        IReadOnlyList<TweakDefinition> selected;
+
+        if (!string.IsNullOrWhiteSpace(cli.ImportProfilePath) && File.Exists(cli.ImportProfilePath))
+        {
+            var imported = ProfileSerializer.Deserialize(await File.ReadAllTextAsync(cli.ImportProfilePath));
+            if (imported is not null)
+            {
+                mode = imported.Mode;
+                settings.DesktopMonitorTimeoutMinutes = imported.DesktopMonitorTimeoutMinutes;
+                settings.DesktopSleepTimeoutMinutes = imported.DesktopSleepTimeoutMinutes;
+                var idSet = new HashSet<string>(imported.SelectedTweakIds, StringComparer.OrdinalIgnoreCase);
+                selected = TweakCatalog.All.Where(t => idSet.Contains(t.Id)).ToList();
+            }
+            else
+            {
+                selected = HardwareAdvisor.EvaluateTweaks(mode, profile, TweakCatalog.All)
+                    .Where(e => e.IsRecommendedChecked)
+                    .Select(e => e.Definition)
+                    .ToList();
+            }
+        }
+        else
+        {
+            selected = HardwareAdvisor.EvaluateTweaks(mode, profile, TweakCatalog.All)
+                .Where(e => e.IsRecommendedChecked)
+                .Select(e => e.Definition)
+                .ToList();
+        }
+
+        var engine = new TweakExecutionEngine(
+            registryService,
+            serviceControl,
+            powerConfig,
+            restorePoints,
+            tempCleanup,
+            backupStore,
+            localization);
+
+        await engine.ApplyAsync(mode, selected, settings, cli.DryRun, progress: null);
     }
 
     private static void SignalExistingInstance()

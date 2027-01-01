@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+PackageIdentifier: MattIT.WinOptSuite
+PackageVersion: 1.5.0
+PackageLocale: en-US
+Publisher: Matt@it診療室
+PublisherUrl: https://github.com/mic1491/WinOptSuite
+PublisherSupportUrl: https://github.com/mic1491/WinOptSuite/issues
+PackageName: WinOptSuite
+PackageUrl: https://github.com/mic1491/WinOptSuite
+License: MIT
+LicenseUrl: https://github.com/mic1491/WinOptSuite/blob/main/LICENSE
+ShortDescription: Hardware-aware Windows 10/11 optimizer, driverless live monitor, and IT Clinic toolkit by Matt@it診療室
+Tags:
+  - windows
+  - optimizer
+  - monitor
+  - system-tray
+  - winutil
+  - it-tools
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

@@ -2,6 +2,18 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.5.0] - 2027-01-01 — IT Clinic Edition（IT 診療室全能版）
+### Added
+- **IT 診療室（IT Clinic）Tab** with 4 dedicated sub-tabs:
+  1. **Health Report & Network**: One-click **HTML PC Health Report** (hardware, drives, SSD lifespan/temp, battery health, BSOD Minidumps, recent critical System Event Log entries), **Profile JSON Export / Import**, live **Ping** latency test, and saved **Wi-Fi password** viewer/copier.
+  2. **Essential Apps (`winget`)**: Curated 14-app silent installer (7-Zip, Chrome, Firefox, LINE, VLC, PotPlayer, Notepad++, Everything, SumatraPDF, ShareX, LibreOffice, VS Code, Git, CrystalDiskInfo) plus one-click `winget upgrade --all`.
+  3. **Driver Backup/Restore & User Folder Migration**: Native `DISM /export-driver` full 3rd-party driver backup, `pnputil /add-driver` restore, safe superseded old DriverStore cleanup (strictly protects Printers, SmartCards, Bluetooth, Network, Storage, and active drivers), and **Desktop / Documents / Pictures** one-click `robocopy` backup & safe relocation to another drive (copies & verifies first, preserves originals).
+  4. **Space Slimming**: Fast C: Top-20 large folder scanner, `DISM /StartComponentCleanup` WinSxS slimming, and safe Chrome/Edge cache cleanup (never touches passwords or bookmarks).
+- **Dark Mode**: Native Windows 10/11 dark titlebar (`DwmSetWindowAttribute`) and dark UI toggle in the top header.
+- **Smart Tray Features**: Proactive hardware health alerts (C: < 10% free, SSD temp >= 65°C / life <= 20%, battery health <= 50%) and Fullscreen Game / Focus Mode (auto High Performance + pause auto memory clean while in fullscreen).
+- **Unattended CLI Mode**: Supports `--apply <laptop8gb|desktop|safe> --silent [--dry-run]` and `--profile <file.json> --silent` for IT deployment scripts.
+- **Winget Manifest Templates**: Added `packaging/winget/` manifests for `MattIT.WinOptSuite`.
+
 ## [v1.4.0] - 2027-01-01
 ### Added
 - **In-App GitHub Auto-Updater**: Check `github.com/mic1491/WinOptSuite` Releases directly from the top header button (`檢查更新` / `Check Updates`) or the system-tray right-click menu (`檢查 GitHub 更新`).
