@@ -2,6 +2,12 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.7.0] - 2027-01-01 — iOS Style Split-View Sidebar Edition
+### Changed / Improved
+- **iOS / Apple HIG Split-View Redesign**: Replaced the legacy top tab bar with a sleek **232px left navigation sidebar** featuring rounded iOS active-blue navigation pills (`🏠 總覽與模式`, `⚡ 進階項目`, `📊 即時監控`, `🩺 IT 診療室`, `🛠 維護與網路`, `🚀 開機啟動項`, `🧹 預裝軟體`, `📌 系統匣常駐`, `⏪ 備份與復原`), a 1px hairline divider, and an Apple Settings-style right content header.
+- **Rounded iOS Cards & Pill Controls**: Upgraded hardware summary cards, 4 optimization mode cards, action buttons, and IT Clinic's sub-navigation into anti-aliased rounded `IosCardPanel`, `IosButton`, and iOS Segmented Control bars — 100% native GDI+ with zero heavy third-party UI libraries.
+- **Refined Apple Light & Dark Mode Palette**: Authentic iOS Light (`#F2F2F7` canvas / `#FFFFFF` cards / `#007AFF` accent) and iOS Dark (`#000000` canvas / `#1C1C1E` cards / `#0A84FF` accent) with native Windows 10/11 dark titlebar.
+
 ## [v1.6.0] - 2027-01-01 — Esports FPS, GPU & Low-Latency Network Edition
 ### Added
 - **4th Optimization Mode — Esports Gaming（電競效能版 — 桌機／電競筆電）**: Hardware-aware esports tuning that maximizes 1% Low FPS stability and cuts input/network latency while strictly preserving gaming laptop hibernation and anti-cheat compatibility (no risky kernel hacks, no CPU core disabling).

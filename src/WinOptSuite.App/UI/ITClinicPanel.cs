@@ -20,11 +20,14 @@ public sealed class ITClinicPanel : UserControl
 
     private bool _isBusy;
 
-    private TabControl _subTabs = null!;
-    private TabPage _subReport = null!;
-    private TabPage _subWinget = null!;
-    private TabPage _subDriverData = null!;
-    private TabPage _subSlimming = null!;
+    private Panel _subHost = null!;
+    private readonly Dictionary<string, IosButton> _segButtons = new();
+    private readonly Dictionary<string, Panel> _subPages = new();
+    private string _activeSubKey = "report";
+    private Panel _subReport = null!;
+    private Panel _subWinget = null!;
+    private Panel _subDriverData = null!;
+    private Panel _subSlimming = null!;
     private GroupBox _grpLog = null!;
     private TextBox _txtLog = null!;
 
@@ -90,39 +93,94 @@ public sealed class ITClinicPanel : UserControl
 
     private void BuildUi()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 74));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 26));
 
-        _subTabs = new TabControl { Dock = DockStyle.Fill };
-        _subReport = new TabPage { Padding = new Padding(8) };
-        _subWinget = new TabPage { Padding = new Padding(8) };
-        _subDriverData = new TabPage { Padding = new Padding(8) };
-        _subSlimming = new TabPage { Padding = new Padding(8) };
+        // iOS Segmented Control bar
+        var segTrack = new FlowLayoutPanel
+        {
+            Tag = "segment_track",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            BackColor = IosPalette.SegmentTrack(false),
+            Padding = new Padding(4),
+            Margin = new Padding(0, 0, 0, 8)
+        };
+
+        string[] segKeys = { "report", "winget", "driver_data", "slimming" };
+        foreach (var k in segKeys)
+        {
+            var sb = new IosButton
+            {
+                CornerRadius = 8,
+                Height = 30,
+                Padding = new Padding(14, 4, 14, 4),
+                Margin = new Padding(2, 0, 2, 0)
+            };
+            string captured = k;
+            sb.Click += (_, _) => SwitchSubPage(captured);
+            _segButtons[k] = sb;
+            segTrack.Controls.Add(sb);
+        }
+        root.Controls.Add(segTrack, 0, 0);
+
+        _subHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _subReport = CreateSubPage("report");
+        _subWinget = CreateSubPage("winget");
+        _subDriverData = CreateSubPage("driver_data");
+        _subSlimming = CreateSubPage("slimming");
 
         BuildReportNetSubTab();
         BuildWingetSubTab();
         BuildDriverDataSubTab();
         BuildSlimmingSubTab();
 
-        _subTabs.TabPages.AddRange(new[] { _subReport, _subWinget, _subDriverData, _subSlimming });
-        root.Controls.Add(_subTabs, 0, 0);
+        foreach (var p in _subPages.Values)
+        {
+            p.Visible = false;
+            _subHost.Controls.Add(p);
+        }
+        SwitchSubPage("report");
+        root.Controls.Add(_subHost, 0, 1);
 
         _grpLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
         _txtLog = new TextBox
         {
+            Tag = "console_log",
             Dock = DockStyle.Fill,
             Multiline = true,
             ReadOnly = true,
             ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(15, 23, 42),
-            ForeColor = Color.FromArgb(226, 232, 240),
+            BackColor = Color.FromArgb(20, 20, 24),
+            ForeColor = Color.FromArgb(235, 235, 240),
             Font = new Font("Consolas", 8.8f)
         };
         _grpLog.Controls.Add(_txtLog);
-        root.Controls.Add(_grpLog, 0, 1);
+        root.Controls.Add(_grpLog, 0, 2);
 
         Controls.Add(root);
+    }
+
+    private Panel CreateSubPage(string key)
+    {
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(2) };
+        _subPages[key] = p;
+        return p;
+    }
+
+    private void SwitchSubPage(string key)
+    {
+        _activeSubKey = key;
+        foreach (var (k, p) in _subPages) p.Visible = k == key;
+        foreach (var (k, btn) in _segButtons)
+        {
+            bool active = k == key;
+            btn.PillBackColor = active ? IosPalette.Blue(false) : Color.FromArgb(142, 142, 147);
+            btn.PillForeColor = Color.White;
+            btn.Invalidate();
+        }
     }
 
     private void BuildReportNetSubTab()
@@ -307,10 +365,11 @@ public sealed class ITClinicPanel : UserControl
 
     public void ApplyLocalization()
     {
-        _subReport.Text = _loc.T("clinic.sub_report");
-        _subWinget.Text = _loc.T("clinic.sub_winget");
-        _subDriverData.Text = _loc.T("clinic.sub_driver_data");
-        _subSlimming.Text = _loc.T("clinic.sub_slimming");
+        _segButtons["report"].Text = _loc.T("clinic.sub_report");
+        _segButtons["winget"].Text = _loc.T("clinic.sub_winget");
+        _segButtons["driver_data"].Text = _loc.T("clinic.sub_driver_data");
+        _segButtons["slimming"].Text = _loc.T("clinic.sub_slimming");
+        foreach (var b in _segButtons.Values) b.Invalidate();
         _grpLog.Text = _loc.T("clinic.log_title");
 
         _grpReport.Text = _loc.T("clinic.report_group");
@@ -622,18 +681,12 @@ public sealed class ITClinicPanel : UserControl
         _txtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
     }
 
-    private static Button MakeBtn(Color back)
+    private static Button MakeBtn(Color back) => new IosButton
     {
-        var btn = new Button
-        {
-            AutoSize = true,
-            BackColor = back,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Padding = new Padding(10, 4, 10, 4),
-            Margin = new Padding(0, 0, 6, 4)
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
-    }
+        CornerRadius = 9,
+        PillBackColor = back,
+        PillForeColor = Color.White,
+        Padding = new Padding(12, 5, 12, 5),
+        Margin = new Padding(0, 0, 8, 4)
+    };
 }

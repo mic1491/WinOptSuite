@@ -25,51 +25,74 @@ public static class ThemeManager
             // Older Windows 10 builds may ignore attribute 20 safely.
         }
 
-        Color pageBg = dark ? Color.FromArgb(15, 23, 42) : Color.FromArgb(245, 247, 250);
-        Color cardBg = dark ? Color.FromArgb(30, 41, 59) : Color.White;
-        Color textPrimary = dark ? Color.FromArgb(241, 245, 249) : Color.FromArgb(15, 23, 42);
-        Color textMuted = dark ? Color.FromArgb(148, 163, 184) : Color.FromArgb(71, 85, 105);
-        Color inputBg = dark ? Color.FromArgb(15, 23, 42) : Color.White;
+        Color canvas = IosPalette.Canvas(dark);
+        Color sidebar = IosPalette.Sidebar(dark);
+        Color card = IosPalette.Card(dark);
+        Color hairline = IosPalette.Hairline(dark);
+        Color textPrimary = IosPalette.TextPrimary(dark);
+        Color textSecondary = IosPalette.TextSecondary(dark);
+        Color inputBg = IosPalette.InputBg(dark);
 
-        form.BackColor = pageBg;
+        form.BackColor = canvas;
         form.ForeColor = textPrimary;
 
-        ApplyRecursive(form.Controls, dark, pageBg, cardBg, textPrimary, textMuted, inputBg);
+        ApplyRecursive(form.Controls, dark, canvas, sidebar, card, hairline, textPrimary, textSecondary, inputBg);
     }
 
     private static void ApplyRecursive(
         Control.ControlCollection controls,
         bool dark,
-        Color pageBg,
-        Color cardBg,
+        Color canvas,
+        Color sidebar,
+        Color card,
+        Color hairline,
         Color textPrimary,
-        Color textMuted,
+        Color textSecondary,
         Color inputBg)
     {
         foreach (Control c in controls)
         {
-            // Preserve the dark top header bar as-is.
-            if (c is Panel p && p.Tag is string tag && tag == "header")
-            {
-                continue;
-            }
+            string? tag = c.Tag as string;
 
             switch (c)
             {
+                case Panel p when tag == "sidebar":
+                    p.BackColor = sidebar;
+                    break;
+                case Panel p when tag == "hairline":
+                    p.BackColor = hairline;
+                    break;
+                case Panel p when tag == "page_host" || tag == "topbar":
+                    p.BackColor = canvas;
+                    break;
+                case Panel p when tag == "segment_track":
+                    p.BackColor = IosPalette.SegmentTrack(dark);
+                    break;
+                case IosCardPanel icp:
+                    if (tag != "mode_card")
+                    {
+                        icp.FillColor = card;
+                        icp.BorderColor = hairline;
+                        icp.Invalidate();
+                    }
+                    break;
+                case IosNavButton nav:
+                    nav.IsDark = dark;
+                    break;
                 case TabPage tp:
-                    tp.BackColor = pageBg;
+                    tp.BackColor = canvas;
                     tp.ForeColor = textPrimary;
                     break;
                 case GroupBox gb:
-                    gb.BackColor = pageBg;
+                    gb.BackColor = canvas;
                     gb.ForeColor = textPrimary;
                     break;
                 case ListView lv:
-                    lv.BackColor = cardBg;
+                    lv.BackColor = card;
                     lv.ForeColor = textPrimary;
                     break;
                 case TextBox tb:
-                    if (tb.BackColor != Color.FromArgb(15, 23, 42))
+                    if (tag != "console_log")
                     {
                         tb.BackColor = inputBg;
                         tb.ForeColor = textPrimary;
@@ -87,21 +110,20 @@ public static class ThemeManager
                     chk.ForeColor = textPrimary;
                     break;
                 case Panel panel when panel.BorderStyle == BorderStyle.FixedSingle:
-                    panel.BackColor = cardBg;
+                    panel.BackColor = card;
                     break;
                 case Label lbl:
-                    // Don't overwrite colored banners or dark-header labels.
-                    if (lbl.BackColor == Color.Transparent || lbl.BackColor == pageBg || lbl.BackColor == cardBg ||
-                        lbl.BackColor == Color.FromArgb(245, 247, 250) || lbl.BackColor == Color.White)
+                    if (tag == "banner" || tag == "badge")
                     {
-                        lbl.ForeColor = lbl.Font.Bold ? textPrimary : textMuted;
+                        break;
                     }
+                    lbl.ForeColor = lbl.Font.Bold ? textPrimary : textSecondary;
                     break;
             }
 
             if (c.HasChildren)
             {
-                ApplyRecursive(c.Controls, dark, pageBg, cardBg, textPrimary, textMuted, inputBg);
+                ApplyRecursive(c.Controls, dark, canvas, sidebar, card, hairline, textPrimary, textSecondary, inputBg);
             }
         }
     }
