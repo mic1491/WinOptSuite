@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Drawing;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Windows.Forms;
 using WinOptSuite.App.Services.Windows;
@@ -284,23 +286,56 @@ public sealed class MainForm : Form
         });
     }
 
+    private const string DeveloperCredit = "Matt@it診療室";
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool EmptyWorkingSet(IntPtr hProcess);
+
+    private static string GetVersionTag()
+    {
+        var ver = Assembly.GetExecutingAssembly().GetName().Version;
+        return ver is null ? "v1.3.1" : $"v{ver.Major}.{ver.Minor}.{ver.Build}";
+    }
+
     private void OnMainFormClosing(object? sender, FormClosingEventArgs e)
     {
         if (!_trayContext.IsExiting && _settings.Tray.MinimizeToTrayOnClose && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
             Hide();
+            TrimSelfWorkingSet();
+        }
+    }
+
+    private static void TrimSelfWorkingSet()
+    {
+        try
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, blocking: false);
+            EmptyWorkingSet(Process.GetCurrentProcess().Handle);
+        }
+        catch
+        {
+            // Non-fatal memory optimization.
         }
     }
 
     private void BuildLayout()
     {
-        Text = "WinOptSuite";
+        Text = $"WinOptSuite {GetVersionTag()} — {DeveloperCredit}";
         Size = new Size(1060, 760);
         MinimumSize = new Size(920, 660);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(245, 247, 250);
         AutoScaleMode = AutoScaleMode.Dpi;
+        try
+        {
+            if (!string.IsNullOrEmpty(Environment.ProcessPath))
+            {
+                Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+            }
+        }
+        catch { }
 
         var root = new TableLayoutPanel
         {
@@ -979,9 +1014,10 @@ public sealed class MainForm : Form
 
     private void ApplyLocalization()
     {
-        Text = _loc.T("app.title");
-        _lblTitle.Text = _loc.T("app.title");
-        _lblSubtitle.Text = _loc.T("app.subtitle");
+        string verTag = GetVersionTag();
+        Text = $"{_loc.T("app.title")} {verTag} — {DeveloperCredit}";
+        _lblTitle.Text = $"{_loc.T("app.title")} {verTag}";
+        _lblSubtitle.Text = $"{_loc.T("app.subtitle")}  |  {DeveloperCredit}";
         _lblAdminBadge.Text = _isAdmin ? _loc.T("app.admin_yes") : _loc.T("app.admin_no");
         _btnRelaunchAdmin.Text = _loc.T("app.relaunch_admin");
         _btnRefreshHw.Text = _loc.T("app.refresh_hw");

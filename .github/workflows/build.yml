@@ -73,6 +73,8 @@ jobs:
         run: |
           $checksums = (Get-Content -Raw artifacts/upload/SHA256SUMS.txt).Trim()
           $notes = @"
+          **WinOptSuite $($env:TAG_NAME)** — Developed by **Matt@it診療室** ([Changelog](https://github.com/mic1491/WinOptSuite/blob/main/CHANGELOG.md))
+
           ## 下載說明（繁體中文）
           - **WinOptSuite-win-x64-standalone.exe**：獨立單檔免安裝版（內含 .NET 8 Desktop Runtime，下載後直接執行即可）。
           - **WinOptSuite-win-x64-light.exe**：輕量版（需電腦已安裝 .NET 8 Desktop Runtime）。

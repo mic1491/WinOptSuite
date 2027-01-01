@@ -1,76 +1,77 @@
 # WinOptSuite
 
-Windows 10 / 11 原生 C# (.NET 8 WinForms) 硬體感知系統優化與系統匣記憶體監控工具。  
-支援介面即時切換：**繁體中文（預設）／日本語／English**。
+[![Latest Release](https://img.shields.io/github/v/release/mic1491/WinOptSuite?style=flat-square&color=0ea5e9)](https://github.com/mic1491/WinOptSuite/releases/latest)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/mic1491/WinOptSuite/build.yml?style=flat-square)](https://github.com/mic1491/WinOptSuite/actions/workflows/build.yml)
+[![.NET 8](https://img.shields.io/badge/.NET-8.0-512bd4?style=flat-square)](https://dotnet.microsoft.com/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-0078d6?style=flat-square)](#)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
+
+**語言 / Language**：**繁體中文** | [日本語](README.ja.md) | [English](README.en.md)  
+**開發者**：**Matt@it診療室**
+
+Windows 10 / 11 原生 C#（.NET 8 WinForms）硬體感知系統優化、純淨免驅動即時監控與系統匣 CPU% / RAM% 常駐工具。  
+介面支援即時切換：**繁體中文（預設）／日本語／English**。
 
 ---
 
-## 主要功能
+## 快速下載（Latest Release）
 
-1. **硬體與系統自動偵測**
-   - Windows 10 / 11（以 `CurrentBuildNumber >= 22000` 辨識 Windows 11）
-   - CPU 型號、實體核心／執行緒數（自動區分老雙核、Intel 12/13/14 代與 Core Ultra 大小核、AMD 多核）
-   - RAM 容量與即時使用率（`<= 8GB` 與 `>= 16GB` 自動分流）
-   - 系統磁碟類型 SSD / HDD 與 NTFS TRIM 狀態（`MSFT_PhysicalDisk` + `MSFT_Partition`）
-   - 裝置類型（筆電含電池／桌機無電池）、AC/電池狀態、休眠狀態
-   - 顯示卡（GPU）型號與驅動版本
+前往 **[GitHub Releases 最新版本](https://github.com/mic1491/WinOptSuite/releases/latest)** 下載：
 
-2. **三大模式與硬體自動保護規則**
-   - **8GB 筆電版**：關閉背景 App、移除啟動延遲、減少動畫與透明效果、`MenuShowDelay = 0`、關閉 Game DVR / Telemetry / Copilot / 消費者廣告 / Bing 建議、非必要服務改手動；**強制預設保留休眠**避免沒電遺失工作；插電高效能、電池平衡。
-   - **桌機效能版**：高效能電源計畫、關閉休眠（`powercfg /h off` 釋放 `hiberfil.sys`）、關閉 USB 選擇性暫停、獨立設定 AC 關閉螢幕與進入睡眠時間。
-   - **安全版**：僅預設勾選 100% 可還原且安全風險項目（排除清除暫存與關閉休眠）；套用前自動建立還原點。
-   - **CPU 排程保護**：現代 Intel 大小核與 AMD 多核絕不修改 Core Parking 或停用核心，交由 Windows 排程器穩定處理。
-   - **SSD / HDD 分流**：SSD 自動保留搜尋索引（`WSearch`）與 `SysMain`，並檢查 TRIM；HDD 自動將兩者改為手動減少讀寫卡頓。
-   - **Chris Titus WinUtil 安全精選（依 Win10/11 與桌機/筆電自動篩選）**：關閉活動歷程同步、意見反應提醒、Wi-Fi 感知熱點回報、Windows Update 僅限區網傳遞、啟用儲存空間感知器、檔案總管預設開啟「本機」並隱藏 OneDrive 廣告、Win11 關閉小工具與開啟工作列右鍵「結束工作」、Win10 關閉新聞與興趣、桌機預設關閉滑鼠加速（筆電保留觸控板加速）、延伸安全背景服務改手動。
-   - **日常硬體零影響保護**：嚴格不碰印表機（`Spooler` / `PrintNotify`）、讀卡機（`SCardSvr` 健保卡／自然人憑證）、藍牙（`bthserv`）、Windows Hello（`WbioSrvc`）、音效（`Audiosrv`）、Wi-Fi（`WlanSvc`）、Windows Update 與 Defender。
+| 版本 | 檔案名稱 | 適用對象 |
+| :--- | :--- | :--- |
+| **獨立免安裝版** | `WinOptSuite-win-x64-standalone.exe`（約 155 MB） | 內含 .NET 8 Desktop Runtime，下載直接執行 |
+| **輕量版** | `WinOptSuite-win-x64-light.exe`（約 960 KB） | 電腦已安裝 .NET 8 Desktop Runtime，檔案最小 |
+| **校驗檔** | `SHA256SUMS.txt` | 以 `Get-FileHash <檔名> -Algorithm SHA256` 驗證完整性 |
 
-3. **開機啟動項管理**
-   - 讀取 `HKCU/HKLM Run`、`WOW6432Node Run` 與啟動資料夾。
-   - 採用 Windows 原生 `StartupApproved` 機制，與工作管理員完全同步、可隨時啟用或停用。
+> **首次使用建議**：先勾選「**乾跑預覽模式**」（或使用 `WinOptSuite.exe --dry-run`）檢視預計修改項目，確認無誤後再點右上角「以系統管理員重啟」套用。
 
-4. **預裝軟體（AppX）清理**
-   - 僅列出經篩選的非核心預裝 App（明確排除 Microsoft Store、Defender、終端機、計算機、記事本、相片與執行庫）。
-   - 全背景隱藏執行 PowerShell，不跳黑窗；移除後可從 Microsoft Store 重新安裝。
+---
 
-5. **系統匣常駐與 CPU% / RAM% 監控（零黑窗）**
-   - 採用 Windows 原生 `GetSystemTimes` + `GlobalMemoryStatusEx` 即時監控 CPU% 與 RAM%（幾乎零耗資源），每次更新皆釋放舊 HICON 防漏水。
-   - 支援三種系統匣顯示模式自由切換：**雙圖示並排（CPU% 藍底 + RAM% 綠底）**、**單圖示上下雙排（上 CPU% / 下 RAM%）**、**僅顯示 RAM%**（高負載自動變橘／紅）。
-   - 支援**手動清理**、**排程清理**、**超過門檻自動清理（含冷卻時間）**與可選的 Standby List 清理（需系統管理員）。
-   - `RAM >= 16GB` 預設關閉自動清理並顯示建議橫幅。
-   - 支援透過排程工作建立「開機自動隱藏常駐（`--tray`）」，避免跳黑窗與重複 UAC。
+## 核心特色
 
-6. **完整備份與復原**
-   - 每次真實修改前，將 Registry 原始值（含原本不存在的鍵／整層子機碼如 Win11 傳統右鍵選單）、服務啟動類型、電源設定寫入 `%LOCALAPPDATA%\WinOptSuite\backup_history.json`。
-   - 支援**單項復原**、**整批復原**與快速開啟 Windows 系統還原（`rstrui.exe`）。
+1. **硬體與系統自動偵測分流**
+   - 偵測 Windows 10 / 11（`Build >= 22000`）、CPU 型號與核心數、RAM 容量、系統磁碟 SSD/HDD 與 TRIM、筆電（含電池）／桌機、GPU。
+   - **CPU 排程保護**：辨識 Intel 12/13/14 代與 Core Ultra 大小核、AMD 多核，**絕不修改 Core Parking 或停用核心**，交由 Windows 原生排程器穩定運作；僅對老雙核／8GB 以下積極減背景。
+   - **SSD / HDD 分流**：SSD 保留搜尋索引（`WSearch`）與 `SysMain` 並檢查 TRIM；HDD 才自動將兩者改手動減少讀寫卡頓。
+   - **RAM 分流**：`<= 8GB` 預設積極減背景與開啟門檻清理；`>= 16GB` 僅做安全優化，預設不亂清記憶體。
 
-7. **即時監控分頁（純淨免驅動）**
-   - 監看 CPU% / 頻率、RAM%、GPU% / VRAM（NVIDIA 透過官方 `nvml.dll` 顯示溫度與功耗）、即時網速（↓/↑）、磁碟讀寫（MB/s）、各磁碟槽剩餘空間、SSD 剩餘壽命% / 溫度 / 通電時數與筆電電池健康度。
+2. **三大模式 ＋ Chris Titus WinUtil 安全精選**
+   - **8GB 筆電版**：關閉背景 App／啟動延遲／動畫／透明效果／Game DVR／Telemetry／Copilot／消費者廣告／Bing 建議、服務改手動；**強制預設保留休眠**避免沒電遺失工作，插電高效能、電池平衡。
+   - **桌機效能版**：高效能電源計畫（另可選用「終極效能」）、關閉休眠釋放 `hiberfil.sys`、關閉 USB 選擇性暫停、關閉背景電源節流與滑鼠加速、獨立設定螢幕與睡眠時間。
+   - **安全版**：僅預設勾選 100% 可還原的安全項目（排除清暫存與關休眠），套用前先建立系統還原點。
+   - **Win10 / Win11 專屬 WinUtil 安全優化**：Win11 恢復傳統完整右鍵選單（含完整刪機碼復原＋自動重載 Explorer）、Win11 工作列右鍵「結束工作」與關閉小工具、Win10 關閉新聞與興趣、解除 Windows Update 下載頻寬限速（維持僅限區網不對外 P2P 上傳）、禁止自動覆蓋顯卡驅動、停用 NTFS 最後存取時間寫入、檔案總管預設開啟「本機」並隱藏廣告。
+
+3. **日常硬體零影響保護（自動化測試把關）**
+   - 嚴格不碰 **印表機**（`Spooler`、`PrintNotify`）、**讀卡機**（`SCardSvr` 健保卡／自然人憑證）、**藍牙**（`bthserv`）、**Windows Hello**（`WbioSrvc`）、**音效**（`Audiosrv`）、**Wi-Fi**（`WlanSvc`）、**Windows Update** 與 **Defender**。
+
+4. **系統匣常駐（CPU% ＋ RAM%，零黑窗）**
+   - 原生 `GetSystemTimes` + `GlobalMemoryStatusEx` 即時監控，支援三種顯示模式：**雙圖示並排（CPU% 藍底 + RAM% 綠底）**、**單圖示上下雙排**、**僅顯示 RAM%**。
+   - 支援手動清理、排程清理、超過門檻自動清理（含冷卻時間）與可選 Standby List 清理。
+   - 縮小至系統匣時自動釋放閒置工作集，開機 `--tray` 隱藏常駐不跳黑窗、不漏 GDI Handle。
+
+5. **純淨免驅動「即時監控」分頁**
+   - 監看 CPU% / 頻率、RAM%、GPU% / VRAM（NVIDIA 透過官方 `nvml.dll` 顯示溫度與功耗；AMD/Intel 走 Windows 原生快取計數器）、即時網速、磁碟讀寫、各槽剩餘空間、SSD 剩餘壽命% / 溫度 / 通電時數、筆電電池健康度。
    - **絕不載入 `WinRing0`**，零防毒誤報、不衝突遊戲防作弊。
 
-8. **維護與網路工具分頁**
-   - 一鍵清空重置 Windows Update 下載快取（修復更新卡在 0% / 99%）。
-   - 一鍵切換高速 DNS（Cloudflare `1.1.1.1` / Google `8.8.8.8` / Quad9 `9.9.9.9` / 恢復 DHCP）＋ 清除 DNS 快取。
-   - 一鍵背景執行 `DISM /RestoreHealth` 與 `sfc /scannow`（即時輸出進度，不跳黑窗）。
+6. **開機啟動項、預裝軟體（AppX）與維護工具**
+   - 與工作管理員同步的 `StartupApproved` 開機管理。
+   - 嚴格保護核心系統 App 的 AppX 勾選清理（移除後可從 Microsoft Store 裝回）。
+   - 一鍵重置 Windows Update 下載快取、一鍵切換高速 DNS（Cloudflare / Google / Quad9 / DHCP）＋ 清除快取、一鍵背景執行 `DISM` 與 `SFC /scannow`。
+
+7. **完整備份與單項／整批復原**
+   - 每次修改前自動快照至 `%LOCALAPPDATA%\WinOptSuite\backup_history.json`，隨時可單項復原、整批復原或開啟 Windows 系統還原（`rstrui.exe`）。
 
 ---
 
 ## 命令列參數
 
-- `--tray`：啟動時直接隱藏至右下角系統匣，不顯示主視窗。
-- `--dry-run`：啟動時預設勾選乾跑預覽模式，僅列出計畫操作而不修改系統。
+- `--tray`：啟動時直接隱藏常駐右下角系統匣。
+- `--dry-run`：啟動時預設勾選乾跑預覽模式（不實際修改系統）。
 
 ---
 
-## 預編譯執行檔（`dist/`）
-
-- `dist/win-x64-standalone/WinOptSuite.exe`：單檔獨立免安裝版（內含 .NET 8 Desktop Runtime，直接執行即可）。
-- `dist/win-x64-light/WinOptSuite.exe`：輕量版（需電腦已安裝 .NET 8 Desktop Runtime）。
-
-> **建議首次實測流程**：先以 `--dry-run` 或勾選「乾跑預覽模式」檢視將修改的項目，確認無誤後再以「系統管理員」身分套用。
-
----
-
-## 在 Windows 上自行重新建置
+## 自行建置（Windows）
 
 ```powershell
 .\build-windows.ps1
@@ -78,7 +79,8 @@ Windows 10 / 11 原生 C# (.NET 8 WinForms) 硬體感知系統優化與系統匣
 
 ---
 
-## 日本語 / English Quick Notes
+## 版本紀錄與安全性
 
-- **日本語**: 「言語」ドロップダウンから `日本語` にいつでも切り替え可能です。まずはドライラン（プレビュー）モードで変更内容を確認し、必要に応じて管理者として再起動して適用してください。
-- **English**: Switch languages live from the top-right dropdown (`繁體中文` / `日本語` / `English`). Run with `--dry-run` first to review planned changes before applying as Administrator. Every reversible change is snapshotted to `%LOCALAPPDATA%\WinOptSuite\backup_history.json`.
+- 完整版本變更請見 [CHANGELOG.md](CHANGELOG.md)
+- 安全原則與驗證方式請見 [SECURITY.md](SECURITY.md)
+- 授權條款：[MIT License](LICENSE) © 2027 **Matt@it診療室**

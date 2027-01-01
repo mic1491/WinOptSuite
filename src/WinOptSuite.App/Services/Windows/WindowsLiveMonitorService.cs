@@ -258,30 +258,55 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
         };
     }
 
-    private static int? TryReadWindowsGpuUsagePercent()
+    private readonly List<PerformanceCounter> _gpuEngineCounters = new();
+    private DateTime _lastGpuCounterRefreshUtc = DateTime.MinValue;
+
+    private int? TryReadWindowsGpuUsagePercent()
     {
         try
         {
-            if (!PerformanceCounterCategory.Exists("GPU Engine")) return null;
-            var cat = new PerformanceCounterCategory("GPU Engine");
-            var names = cat.GetInstanceNames();
-            double sum3D = 0;
-            int count = 0;
-            foreach (var inst in names)
+            bool needRebuild = _gpuEngineCounters.Count == 0
+                || (DateTime.UtcNow - _lastGpuCounterRefreshUtc) >= TimeSpan.FromSeconds(30);
+
+            if (needRebuild)
             {
-                if (!inst.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase)) continue;
-                try
+                DisposeGpuCounters();
+                if (!PerformanceCounterCategory.Exists("GPU Engine")) return null;
+                var cat = new PerformanceCounterCategory("GPU Engine");
+                foreach (var inst in cat.GetInstanceNames())
                 {
-                    using var pc = new PerformanceCounter("GPU Engine", "Utilization Percentage", inst, readOnly: true);
-                    _ = pc.NextValue();
-                    sum3D += pc.NextValue();
-                    count++;
-                    if (count >= 24) break;
+                    if (!inst.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase)) continue;
+                    try
+                    {
+                        var pc = new PerformanceCounter("GPU Engine", "Utilization Percentage", inst, readOnly: true);
+                        _ = pc.NextValue(); // seed baseline for next poll
+                        _gpuEngineCounters.Add(pc);
+                        if (_gpuEngineCounters.Count >= 24) break;
+                    }
+                    catch { }
                 }
-                catch { }
+                _lastGpuCounterRefreshUtc = DateTime.UtcNow;
+                return null;
             }
 
-            if (count > 0)
+            double sum3D = 0;
+            int valid = 0;
+            for (int i = _gpuEngineCounters.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    sum3D += _gpuEngineCounters[i].NextValue();
+                    valid++;
+                }
+                catch
+                {
+                    // Process exited; drop stale counter cleanly.
+                    _gpuEngineCounters[i].Dispose();
+                    _gpuEngineCounters.RemoveAt(i);
+                }
+            }
+
+            if (valid > 0)
             {
                 return (int)Math.Clamp(Math.Round(sum3D), 0, 100);
             }
@@ -289,6 +314,15 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
         catch { }
 
         return null;
+    }
+
+    private void DisposeGpuCounters()
+    {
+        foreach (var pc in _gpuEngineCounters)
+        {
+            try { pc.Dispose(); } catch { }
+        }
+        _gpuEngineCounters.Clear();
     }
 
     private static double? TryReadWindowsGpuVramUsedMb()
@@ -500,6 +534,7 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
         _cpuPerfCounter?.Dispose();
         _diskReadCounter?.Dispose();
         _diskWriteCounter?.Dispose();
+        DisposeGpuCounters();
         _nvml.Dispose();
     }
 

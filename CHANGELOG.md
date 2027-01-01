@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
+
+## [v1.3.1] - 2027-01-01
+### Added
+- Custom multi-resolution Windows application icon (`app.ico`) embedded in `WinOptSuite.exe` and main window.
+- Version number (`v1.3.1`) and developer attribution (`Matt@it診療室`) displayed in window title, header, and assembly metadata.
+- Complete GitHub open-source documentation: `LICENSE` (MIT), `README.md` / `README.en.md` / `README.ja.md`, `CHANGELOG.md`, `SECURITY.md`, and Issue templates.
+
+### Improved
+- Automatic process working-set trim (`EmptyWorkingSet` + optimized GC) when closing the main window to system tray, reducing idle residency RAM footprint.
+- Cached `GPU Engine` performance counters for AMD / Intel integrated GPUs in the Live Monitor tab so non-NVIDIA GPU% samples accurately with minimal allocations.
+
+## [v1.3.0] - 2027-01-01
+### Added
+- **Windows 11 Classic Full Right-Click Menu** tweak with full CLSID subkey-tree snapshot/delete revert and automatic File Explorer (`explorer.exe`) reload.
+- **Driverless Live Monitor Tab**: CPU% / GHz / safe ACPI temp, RAM%, GPU% / VRAM (with official NVIDIA `nvml.dll` temp/clock/power), live network ↓/↑, disk R/W MB/s, logical drive free space, SSD remaining lifespan% / temp / power-on hours / errors (`MSFT_StorageReliabilityCounter`), and laptop battery health%.
+- **Maintenance & Network Tools Tab**: One-click Windows Update cache reset, one-click DNS switcher (Cloudflare / Google / Quad9 / DHCP + flush), silent streaming `DISM /RestoreHealth` and `SFC /scannow`.
+- Additional safe tweaks: Windows Update download bandwidth unthrottle, prevent Windows Update driver overwrites, disable NTFS last-access timestamp writes, desktop Power Throttling off, and optional desktop Ultimate Performance power plan.
+
+## [v1.2.0] - 2027-01-01
+### Added
+- Live **CPU% + RAM%** system-tray monitoring using Win32 `GetSystemTimes` and `GlobalMemoryStatusEx`.
+- 3 selectable tray display modes: Dual Side-by-Side Icons (CPU% + RAM%), Single Stacked Icon (CPU/RAM), and RAM% Only.
+- Live CPU% meter in the Tray & Memory tab and tray context menu.
+
+## [v1.1.0] - 2027-01-01
+### Added
+- Curated safe **Chris Titus WinUtil** optimizations tailored for Windows 10/11 desktop & laptop: Activity History off, Feedback/Tailored Experiences off, Delivery Optimization LAN-only, Wi-Fi Sense off, Storage Sense on, Win11 Widgets off & Taskbar End Task, Win10 News & Interests off, Explorer "This PC" & no sync ads, desktop mouse acceleration off, and WinUtil safe extra Manual services.
+- Automated unit-test guardrail guaranteeing Print Spooler, Smart Card readers, Bluetooth, Windows Hello, Audio, Wi-Fi, Windows Update, and Defender services are never touched.
+
+## [v1.0.0] - 2027-01-01
+### Added
+- Initial native C# (.NET 8 WinForms) release with live **zh-TW / ja-JP / en-US** localization.
+- Hardware auto-detection (OS, CPU hybrid/AMD/legacy, RAM tiers, SSD/HDD + TRIM, laptop/desktop, GPU) and 3 optimization modes (8GB Laptop, Desktop Performance, Safe).
+- Startup Items manager (`StartupApproved`), selective AppX bloatware remover, system-tray RAM% monitor/cleaner, System Restore Point + JSON snapshot per-item/batch revert, and automated Windows CI/Release workflow.
