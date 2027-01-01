@@ -324,6 +324,59 @@ public sealed class WindowsITClinicService : IITClinicService
         }, cancellationToken);
     }
 
+    public Task<(bool Succeeded, string Summary)> CleanGpuShaderCacheAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.Run(() =>
+        {
+            string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            var shaderDirs = new[]
+            {
+                Path.Combine(localAppData, "NVIDIA", "DXCache"),
+                Path.Combine(localAppData, "NVIDIA", "GLCache"),
+                Path.Combine(localAppData, "AMD", "DxCache"),
+                Path.Combine(localAppData, "Intel", "ShaderCache"),
+                Path.Combine(localAppData, "D3DSCache")
+            };
+
+            int filesDeleted = 0;
+            long bytesFreed = 0;
+
+            foreach (var dir in shaderDirs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!Directory.Exists(dir)) continue;
+
+                progress?.Report($"[GPU Shader Cache] Cleaning {dir}...");
+                try
+                {
+                    foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                    {
+                        try
+                        {
+                            long len = new FileInfo(file).Length;
+                            File.Delete(file);
+                            filesDeleted++;
+                            bytesFreed += len;
+                        }
+                        catch
+                        {
+                            // Skip in-use shader files safely.
+                        }
+                    }
+                }
+                catch
+                {
+                    // Ignore inaccessible subdirectories.
+                }
+            }
+
+            double freedMb = bytesFreed / (1024.0 * 1024.0);
+            return (true, $"GPU shader cache cleaned: {filesDeleted} files (~{freedMb:F1} MB freed).");
+        }, cancellationToken);
+    }
+
     public Task<IReadOnlyList<UserFolderInfo>> GetUserFoldersInfoAsync(CancellationToken cancellationToken = default)
     {
         return Task.Run<IReadOnlyList<UserFolderInfo>>(() =>

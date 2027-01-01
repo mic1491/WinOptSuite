@@ -2,6 +2,16 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.6.0] - 2027-01-01 — Esports FPS, GPU & Low-Latency Network Edition
+### Added
+- **4th Optimization Mode — Esports Gaming（電競效能版 — 桌機／電競筆電）**: Hardware-aware esports tuning that maximizes 1% Low FPS stability and cuts input/network latency while strictly preserving gaming laptop hibernation and anti-cheat compatibility (no risky kernel hacks, no CPU core disabling).
+- **GPU & Esports FPS Optimizations (100% Reversible)**:
+  - **PCIe GPU MSI Interrupt Mode** (`MSISupported=1` for NVIDIA / AMD / Intel Display adapters) to reduce DPC latency spikes and micro-stutter.
+  - **Hardware-Accelerated GPU Scheduling (HAGS)** (`HwSchMode=2`), **DirectX Windowed Game Optimizations (Flip Model)**, **Windows Game Mode ON**, **Esports MMCSS Gaming Priority** (`GPU Priority=8`, `Priority=6`, `Scheduling Category=High`, `SystemResponsiveness=10`), **PCIe ASPM Off (AC)**, and optional **Disable MPO** (`OverlayTestMode=5`) for dual-monitor flicker fixes.
+  - One-click **GPU Shader Cache Cleanup** (`NVIDIA DXCache/GLCache`, `AMD DxCache`, `Intel ShaderCache`, `D3DSCache`) in IT Clinic -> Space Slimming.
+- **Network Speed & Low-Ping Optimizations (100% Reversible)**:
+  - **Disable Windows Network Throttling** (`NetworkThrottlingIndex=0xFFFFFFFF`), **TCP Receive Window Auto-Tuning** (`netsh int tcp set global autotuninglevel=normal`), **Disable Nagle's Algorithm** (`TcpAckFrequency=1`, `TCPNoDelay=1` on active NICs), and **Disable NIC Power Saving Sleep** (`PnPCapabilities`).
+
 ## [v1.5.0] - 2027-01-01 — IT Clinic Edition（IT 診療室全能版）
 ### Added
 - **IT 診療室（IT Clinic）Tab** with 4 dedicated sub-tabs:

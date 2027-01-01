@@ -8,6 +8,8 @@ public enum TweakCategory
     Services,
     Disk,
     Power,
+    GamingGpu,
+    Network,
     Cleanup
 }
 
@@ -48,7 +50,12 @@ public enum PowerActionType
     DisableHibernation,
     EnableHibernation,
     DisableUsbSelectiveSuspend,
-    DesktopScreenAndSleepTimers
+    DesktopScreenAndSleepTimers,
+    DisablePcieAspm,
+    EnableGpuMsiMode,
+    OptimizeTcpAutoTuning,
+    DisableNagleAlgorithm,
+    DisableNicPowerSaving
 }
 
 public enum TweakActionKind

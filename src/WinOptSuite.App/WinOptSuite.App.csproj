@@ -11,7 +11,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>WinOptSuite</AssemblyName>
     <RootNamespace>WinOptSuite.App</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <Authors>Matt@it診療室</Authors>
     <Company>Matt@it診療室</Company>
     <Copyright>Copyright (c) 2027 Matt@it診療室</Copyright>

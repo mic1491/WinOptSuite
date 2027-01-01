@@ -49,6 +49,9 @@ public interface IITClinicService
     Task<(bool Succeeded, string Summary)> CleanBrowserCachesAsync(
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> CleanGpuShaderCacheAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default);
 
     // User folders (Desktop / Documents / Pictures) backup & relocation
     Task<IReadOnlyList<UserFolderInfo>> GetUserFoldersInfoAsync(

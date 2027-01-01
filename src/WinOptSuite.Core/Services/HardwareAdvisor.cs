@@ -261,7 +261,7 @@ public static partial class HardwareAdvisor
                     if (isLaptop)
                     {
                         isApplicable = true;
-                        isChecked = mode == OptimizationMode.Laptop8Gb;
+                        isChecked = mode is OptimizationMode.Laptop8Gb or OptimizationMode.EsportsGaming;
                         reasonKey = "reason.laptop_power_dual";
                     }
                     else
@@ -275,6 +275,18 @@ public static partial class HardwareAdvisor
                 case "pwr_desktop_high_perf":
                 case "pwr_desktop_no_power_throttling":
                 case "pwr_usb_no_suspend":
+                    if (isLaptop)
+                    {
+                        isChecked = tweak.Id == "pwr_usb_no_suspend" && mode == OptimizationMode.EsportsGaming;
+                        reasonKey = isChecked ? null : "reason.laptop_skip_desktop_power";
+                    }
+                    else if (mode is OptimizationMode.DesktopPerformance or OptimizationMode.EsportsGaming)
+                    {
+                        isChecked = true;
+                        reasonKey = "reason.desktop_power_opt";
+                    }
+                    break;
+
                 case "pwr_desktop_timers":
                     if (isLaptop)
                     {

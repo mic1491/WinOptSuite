@@ -4,5 +4,6 @@ public enum OptimizationMode
 {
     Laptop8Gb,
     DesktopPerformance,
+    EsportsGaming,
     Safe
 }

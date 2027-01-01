@@ -65,6 +65,7 @@ public sealed class ITClinicPanel : UserControl
     private Button _btnSlimScan = null!;
     private Button _btnSlimWinSxS = null!;
     private Button _btnSlimBrowser = null!;
+    private Button _btnSlimShader = null!;
     private ListView _lvLargeFolders = null!;
 
     public ITClinicPanel(
@@ -287,10 +288,12 @@ public sealed class ITClinicPanel : UserControl
         _btnSlimScan = MakeBtn(Color.FromArgb(14, 116, 144));
         _btnSlimWinSxS = MakeBtn(Color.FromArgb(217, 119, 6));
         _btnSlimBrowser = MakeBtn(Color.FromArgb(16, 137, 62));
+        _btnSlimShader = MakeBtn(Color.FromArgb(124, 58, 237));
         _btnSlimScan.Click += async (_, _) => await ScanLargeFoldersAsync();
         _btnSlimWinSxS.Click += async (_, _) => await RunActionAsync(true, p => _clinic.RunWinSxSCleanupAsync(p));
         _btnSlimBrowser.Click += async (_, _) => await RunActionAsync(false, p => _clinic.CleanBrowserCachesAsync(p));
-        bar.Controls.AddRange(new Control[] { _btnSlimScan, _btnSlimWinSxS, _btnSlimBrowser });
+        _btnSlimShader.Click += async (_, _) => await RunActionAsync(false, p => _clinic.CleanGpuShaderCacheAsync(p));
+        bar.Controls.AddRange(new Control[] { _btnSlimScan, _btnSlimWinSxS, _btnSlimBrowser, _btnSlimShader });
         layout.Controls.Add(bar, 0, 0);
 
         _lvLargeFolders = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
@@ -354,6 +357,7 @@ public sealed class ITClinicPanel : UserControl
         _btnSlimScan.Text = _loc.T("clinic.slim_scan_btn");
         _btnSlimWinSxS.Text = _loc.T("clinic.slim_winsxs_btn");
         _btnSlimBrowser.Text = _loc.T("clinic.slim_browser_btn");
+        _btnSlimShader.Text = _loc.T("clinic.slim_shader_btn");
         _lvLargeFolders.Columns[0].Text = _loc.T("clinic.slim_col_path");
         _lvLargeFolders.Columns[1].Text = _loc.T("clinic.slim_col_size");
     }

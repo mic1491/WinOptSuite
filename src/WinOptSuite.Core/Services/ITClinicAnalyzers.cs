@@ -85,6 +85,7 @@ public static class CliArgumentParser
                 {
                     "laptop8gb" or "laptop" => OptimizationMode.Laptop8Gb,
                     "desktop" or "desktopperformance" => OptimizationMode.DesktopPerformance,
+                    "esports" or "gaming" or "esportsgaming" => OptimizationMode.EsportsGaming,
                     "safe" => OptimizationMode.Safe,
                     _ => null
                 };

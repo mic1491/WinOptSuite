@@ -686,11 +686,11 @@ public sealed class MainForm : Form
         }
         layout.Controls.Add(hwGrid, 0, 0);
 
-        // 3 Mode cards
-        var modeGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, Margin = new Padding(0, 0, 0, 6) };
-        for (int c = 0; c < 3; c++) modeGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        // 4 Mode cards
+        var modeGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 0, 0, 6) };
+        for (int c = 0; c < 4; c++) modeGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
 
-        OptimizationMode[] modes = { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.Safe };
+        OptimizationMode[] modes = { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming, OptimizationMode.Safe };
         for (int i = 0; i < modes.Length; i++)
         {
             var mode = modes[i];
@@ -1141,6 +1141,8 @@ public sealed class MainForm : Form
         _modeCards[OptimizationMode.Laptop8Gb].Desc.Text = _loc.T("mode.laptop8gb.desc");
         _modeCards[OptimizationMode.DesktopPerformance].Title.Text = _loc.T("mode.desktop.title");
         _modeCards[OptimizationMode.DesktopPerformance].Desc.Text = _loc.T("mode.desktop.desc");
+        _modeCards[OptimizationMode.EsportsGaming].Title.Text = _loc.T("mode.esports.title");
+        _modeCards[OptimizationMode.EsportsGaming].Desc.Text = _loc.T("mode.esports.desc");
         _modeCards[OptimizationMode.Safe].Title.Text = _loc.T("mode.safe.title");
         _modeCards[OptimizationMode.Safe].Desc.Text = _loc.T("mode.safe.desc");
         UpdateModeCardVisuals();
@@ -1840,6 +1842,7 @@ public sealed class MainForm : Form
     {
         OptimizationMode.Laptop8Gb => _loc.T("mode.laptop8gb.title"),
         OptimizationMode.DesktopPerformance => _loc.T("mode.desktop.title"),
+        OptimizationMode.EsportsGaming => _loc.T("mode.esports.title"),
         _ => _loc.T("mode.safe.title")
     };
 

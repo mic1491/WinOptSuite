@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using WinOptSuite.Core.Interfaces;
 using WinOptSuite.Core.Models;
 
@@ -26,6 +28,13 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
 
     private const string SubProcessor = "54533251-82be-4824-96c1-47b60b740d00";
     private const string ProcMaxState = "bc5038f7-23e0-4960-96da-33abaf5935ec";
+
+    private const string SubPciExpress = "501a4d13-42af-4429-9fd1-a8218c268e20";
+    private const string PcieAspm = "ee12f906-d277-404b-b6da-e5fa1a576df5";
+
+    private const string DisplayClassKeyPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    private const string NicClassKeyPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+    private const string TcpInterfacesKeyPath = @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
 
     [DllImport("powrprof.dll", EntryPoint = "PowerSetActiveOverlayScheme")]
     private static extern uint PowerSetActiveOverlayScheme(ref Guid OverlaySchemeGuid);
@@ -62,6 +71,38 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 var (cpuAc, cpuDc) = await QueryAcDcSettingAsync(SubProcessor, ProcMaxState, cancellationToken);
                 snap.PreviousCpuAcMaxState = cpuAc;
                 snap.PreviousCpuDcMaxState = cpuDc;
+                break;
+            }
+            case PowerActionType.DisablePcieAspm:
+            {
+                var (ac, _) = await QueryAcDcSettingAsync(SubPciExpress, PcieAspm, cancellationToken);
+                snap.ExtraStateJson = JsonSerializer.Serialize(new Dictionary<string, int?> { ["ac"] = ac });
+                break;
+            }
+            case PowerActionType.EnableGpuMsiMode:
+            {
+                var prev = CaptureGpuMsiSnapshot();
+                snap.ExtraStateJson = JsonSerializer.Serialize(prev);
+                break;
+            }
+            case PowerActionType.OptimizeTcpAutoTuning:
+            {
+                var res = await HiddenProcessRunner.RunAsync("netsh", "int tcp show global", cancellationToken: cancellationToken);
+                var m = Regex.Match(res.StdOut, @"Receive Window Auto-Tuning Level\s*:\s*(\S+)", RegexOptions.IgnoreCase);
+                string prevLevel = m.Success ? m.Groups[1].Value.Trim() : "normal";
+                snap.ExtraStateJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["level"] = prevLevel });
+                break;
+            }
+            case PowerActionType.DisableNagleAlgorithm:
+            {
+                var prev = CaptureNagleSnapshot();
+                snap.ExtraStateJson = JsonSerializer.Serialize(prev);
+                break;
+            }
+            case PowerActionType.DisableNicPowerSaving:
+            {
+                var prev = CaptureNicPowerSnapshot();
+                snap.ExtraStateJson = JsonSerializer.Serialize(prev);
                 break;
             }
         }
@@ -135,6 +176,37 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 return $"AC Monitor={monMin}m, Sleep={slpMin}m";
             }
 
+            case PowerActionType.DisablePcieAspm:
+            {
+                await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubPciExpress} {PcieAspm} 0", cancellationToken: cancellationToken);
+                await HiddenProcessRunner.RunAsync("powercfg", "/setactive SCHEME_CURRENT", cancellationToken: cancellationToken);
+                return "PCIe ASPM (AC)=Off";
+            }
+
+            case PowerActionType.EnableGpuMsiMode:
+            {
+                int count = ApplyGpuMsiMode();
+                return $"GPU MSI Mode enabled on {count} PCIe GPU(s) (reboot to take full effect)";
+            }
+
+            case PowerActionType.OptimizeTcpAutoTuning:
+            {
+                await HiddenProcessRunner.RunAsync("netsh", "int tcp set global autotuninglevel=normal", cancellationToken: cancellationToken);
+                return "TCP Receive Window Auto-Tuning=normal";
+            }
+
+            case PowerActionType.DisableNagleAlgorithm:
+            {
+                int count = ApplyDisableNagle();
+                return $"Nagle disabled (TcpAckFrequency=1, TCPNoDelay=1) on {count} active NIC(s)";
+            }
+
+            case PowerActionType.DisableNicPowerSaving:
+            {
+                int count = ApplyDisableNicPowerSaving();
+                return $"NIC Power Saving disabled on {count} adapter(s)";
+            }
+
             default:
                 return actionType.ToString();
         }
@@ -201,7 +273,273 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 }
                 TrySetOverlay(OverlayBetterPerformanceGuid);
                 break;
+
+            case PowerActionType.DisablePcieAspm:
+                if (!string.IsNullOrWhiteSpace(snapshot.ExtraStateJson))
+                {
+                    var dict = JsonSerializer.Deserialize<Dictionary<string, int?>>(snapshot.ExtraStateJson);
+                    if (dict is not null && dict.TryGetValue("ac", out var prevAc) && prevAc.HasValue)
+                    {
+                        await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubPciExpress} {PcieAspm} {prevAc.Value}", cancellationToken: cancellationToken);
+                        await HiddenProcessRunner.RunAsync("powercfg", "/setactive SCHEME_CURRENT", cancellationToken: cancellationToken);
+                    }
+                }
+                break;
+
+            case PowerActionType.EnableGpuMsiMode:
+                RestoreRegistryDWordMap(snapshot.ExtraStateJson, "MSISupported");
+                break;
+
+            case PowerActionType.OptimizeTcpAutoTuning:
+                if (!string.IsNullOrWhiteSpace(snapshot.ExtraStateJson))
+                {
+                    var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(snapshot.ExtraStateJson);
+                    string level = dict is not null && dict.TryGetValue("level", out var lv) && !string.IsNullOrWhiteSpace(lv) ? lv : "normal";
+                    await HiddenProcessRunner.RunAsync("netsh", $"int tcp set global autotuninglevel={level}", cancellationToken: cancellationToken);
+                }
+                break;
+
+            case PowerActionType.DisableNagleAlgorithm:
+                RestoreNagleSnapshot(snapshot.ExtraStateJson);
+                break;
+
+            case PowerActionType.DisableNicPowerSaving:
+                RestoreRegistryDWordMap(snapshot.ExtraStateJson, "PnPCapabilities");
+                break;
         }
+    }
+
+    private static List<string> EnumeratePciGpuMsiKeyPaths()
+    {
+        var paths = new List<string>();
+        try
+        {
+            using var pciRoot = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Enum\PCI");
+            if (pciRoot is null) return paths;
+
+            foreach (var devId in pciRoot.GetSubKeyNames())
+            {
+                // NVIDIA (10DE), AMD (1002), Intel (8086)
+                if (!devId.Contains("VEN_10DE", StringComparison.OrdinalIgnoreCase) &&
+                    !devId.Contains("VEN_1002", StringComparison.OrdinalIgnoreCase) &&
+                    !devId.Contains("VEN_8086", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                using var devKey = pciRoot.OpenSubKey(devId);
+                if (devKey is null) continue;
+
+                foreach (var inst in devKey.GetSubKeyNames())
+                {
+                    using var instKey = devKey.OpenSubKey(inst);
+                    if (instKey is null) continue;
+
+                    string? cls = instKey.GetValue("Class") as string;
+                    if (!string.Equals(cls, "Display", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    string msiPath = $@"SYSTEM\CurrentControlSet\Enum\PCI\{devId}\{inst}\Device Parameters\Interrupt Management\MessageSignaledInterruptProperties";
+                    paths.Add(msiPath);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore enumeration errors.
+        }
+        return paths;
+    }
+
+    private static Dictionary<string, int?> CaptureGpuMsiSnapshot()
+    {
+        var snap = new Dictionary<string, int?>();
+        foreach (var path in EnumeratePciGpuMsiKeyPaths())
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(path);
+                object? val = key?.GetValue("MSISupported");
+                snap[path] = val is int iv ? iv : null;
+            }
+            catch
+            {
+                // Skip unreadable device key.
+            }
+        }
+        return snap;
+    }
+
+    private static int ApplyGpuMsiMode()
+    {
+        int count = 0;
+        foreach (var path in EnumeratePciGpuMsiKeyPaths())
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.CreateSubKey(path, writable: true);
+                if (key is not null)
+                {
+                    key.SetValue("MSISupported", 1, RegistryValueKind.DWord);
+                    count++;
+                }
+            }
+            catch
+            {
+                // Skip locked device key.
+            }
+        }
+        return count;
+    }
+
+    private static List<string> EnumerateActiveTcpInterfacePaths()
+    {
+        var paths = new List<string>();
+        try
+        {
+            using var root = Registry.LocalMachine.OpenSubKey(TcpInterfacesKeyPath);
+            if (root is null) return paths;
+
+            foreach (var guid in root.GetSubKeyNames())
+            {
+                using var sub = root.OpenSubKey(guid);
+                if (sub is null) continue;
+
+                string? dhcpIp = sub.GetValue("DhcpIPAddress") as string;
+                string[]? staticIps = sub.GetValue("IPAddress") as string[];
+                bool hasIp = (!string.IsNullOrWhiteSpace(dhcpIp) && dhcpIp != "0.0.0.0") ||
+                             (staticIps is not null && staticIps.Any(ip => !string.IsNullOrWhiteSpace(ip) && ip != "0.0.0.0"));
+                if (hasIp)
+                {
+                    paths.Add($@"{TcpInterfacesKeyPath}\{guid}");
+                }
+            }
+        }
+        catch
+        {
+            // Ignore errors.
+        }
+        return paths;
+    }
+
+    private static Dictionary<string, Dictionary<string, int?>> CaptureNagleSnapshot()
+    {
+        var snap = new Dictionary<string, Dictionary<string, int?>>();
+        foreach (var path in EnumerateActiveTcpInterfacePaths())
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(path);
+                if (key is null) continue;
+                snap[path] = new Dictionary<string, int?>
+                {
+                    ["TcpAckFrequency"] = key.GetValue("TcpAckFrequency") is int a ? a : null,
+                    ["TCPNoDelay"] = key.GetValue("TCPNoDelay") is int b ? b : null
+                };
+            }
+            catch { }
+        }
+        return snap;
+    }
+
+    private static int ApplyDisableNagle()
+    {
+        int count = 0;
+        foreach (var path in EnumerateActiveTcpInterfacePaths())
+        {
+            try
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(path, writable: true);
+                if (key is not null)
+                {
+                    key.SetValue("TcpAckFrequency", 1, RegistryValueKind.DWord);
+                    key.SetValue("TCPNoDelay", 1, RegistryValueKind.DWord);
+                    count++;
+                }
+            }
+            catch { }
+        }
+        return count;
+    }
+
+    private static void RestoreNagleSnapshot(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            var snap = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int?>>>(json);
+            if (snap is null) return;
+            foreach (var (path, vals) in snap)
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(path, writable: true);
+                if (key is null) continue;
+                foreach (var (name, prev) in vals)
+                {
+                    if (prev.HasValue) key.SetValue(name, prev.Value, RegistryValueKind.DWord);
+                    else key.DeleteValue(name, throwOnMissingValue: false);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static Dictionary<string, int?> CaptureNicPowerSnapshot()
+    {
+        var snap = new Dictionary<string, int?>();
+        try
+        {
+            using var root = Registry.LocalMachine.OpenSubKey(NicClassKeyPath);
+            if (root is null) return snap;
+            foreach (var subName in root.GetSubKeyNames())
+            {
+                if (subName.Length != 4 || !subName.All(char.IsDigit)) continue;
+                string fullPath = $@"{NicClassKeyPath}\{subName}";
+                using var key = Registry.LocalMachine.OpenSubKey(fullPath);
+                if (key?.GetValue("NetCfgInstanceId") is not string) continue;
+                snap[fullPath] = key.GetValue("PnPCapabilities") is int iv ? iv : null;
+            }
+        }
+        catch { }
+        return snap;
+    }
+
+    private static int ApplyDisableNicPowerSaving()
+    {
+        int count = 0;
+        try
+        {
+            using var root = Registry.LocalMachine.OpenSubKey(NicClassKeyPath);
+            if (root is null) return 0;
+            foreach (var subName in root.GetSubKeyNames())
+            {
+                if (subName.Length != 4 || !subName.All(char.IsDigit)) continue;
+                string fullPath = $@"{NicClassKeyPath}\{subName}";
+                using var key = Registry.LocalMachine.OpenSubKey(fullPath, writable: true);
+                if (key?.GetValue("NetCfgInstanceId") is not string) continue;
+                int cur = key.GetValue("PnPCapabilities") is int iv ? iv : 0;
+                key.SetValue("PnPCapabilities", cur | 0x18, RegistryValueKind.DWord);
+                count++;
+            }
+        }
+        catch { }
+        return count;
+    }
+
+    private static void RestoreRegistryDWordMap(string? json, string valueName)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            var snap = JsonSerializer.Deserialize<Dictionary<string, int?>>(json);
+            if (snap is null) return;
+            foreach (var (path, prev) in snap)
+            {
+                using var key = Registry.LocalMachine.OpenSubKey(path, writable: true);
+                if (key is null) continue;
+                if (prev.HasValue) key.SetValue(valueName, prev.Value, RegistryValueKind.DWord);
+                else key.DeleteValue(valueName, throwOnMissingValue: false);
+            }
+        }
+        catch { }
     }
 
     public async Task ApplyLaptopPowerModeAsync(bool onAcPower, CancellationToken cancellationToken = default)

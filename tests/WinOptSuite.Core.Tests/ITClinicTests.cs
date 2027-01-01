@@ -122,4 +122,31 @@ public sealed class ITClinicTests
         Assert.Contains("CLINIC-PC", html);
         Assert.Contains("v1.5.0", html);
     }
+
+    [Fact]
+    public void EsportsGamingMode_EnablesGpuAndNetworkTweaksWhileProtectingGamingLaptopHibernation()
+    {
+        var gamingLaptop = new HardwareProfile
+        {
+            Cpu = new CpuInfo { Name = "Intel Core i9-14900HX", PhysicalCores = 24, LogicalProcessors = 32, ArchitectureClass = CpuArchitectureClass.IntelHybrid },
+            Ram = new RamInfo { TotalGb = 32, Tier = RamTier.High16GbOrMore },
+            Power = new PowerChassisInfo { HasBattery = true, FormFactor = FormFactor.Laptop, HibernateEnabled = true },
+            Disks = new[] { new DiskInfo { MediaType = DiskMediaType.Ssd, IsSystemDisk = true } }
+        };
+
+        var evals = HardwareAdvisor.EvaluateTweaks(OptimizationMode.EsportsGaming, gamingLaptop, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.True(evals["gpu_msi_mode"].IsRecommendedChecked);
+        Assert.True(evals["gpu_hags_enable"].IsRecommendedChecked);
+        Assert.True(evals["gpu_windowed_optimizations"].IsRecommendedChecked);
+        Assert.True(evals["game_mmcss_priority"].IsRecommendedChecked);
+        Assert.True(evals["net_disable_throttling"].IsRecommendedChecked);
+        Assert.True(evals["net_tcp_autotuning"].IsRecommendedChecked);
+        Assert.True(evals["net_disable_nagle"].IsRecommendedChecked);
+        Assert.True(evals["net_disable_nic_powersave"].IsRecommendedChecked);
+        Assert.True(evals["pwr_laptop_dual_mode"].IsRecommendedChecked);
+        // Gaming laptops must STILL never disable hibernation by default!
+        Assert.False(evals["pwr_disable_hibernation"].IsRecommendedChecked);
+    }
 }

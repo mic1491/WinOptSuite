@@ -5,16 +5,22 @@ namespace WinOptSuite.Core.Services;
 public static class TweakCatalog
 {
     private static readonly IReadOnlySet<OptimizationMode> AllModes =
-        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.Safe };
+        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming, OptimizationMode.Safe };
 
     private static readonly IReadOnlySet<OptimizationMode> LaptopAndDesktop =
-        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance };
+        new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming };
 
     private static readonly IReadOnlySet<OptimizationMode> LaptopOnly =
         new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb };
 
     private static readonly IReadOnlySet<OptimizationMode> DesktopOnly =
         new HashSet<OptimizationMode> { OptimizationMode.DesktopPerformance };
+
+    private static readonly IReadOnlySet<OptimizationMode> DesktopAndEsports =
+        new HashSet<OptimizationMode> { OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming };
+
+    private static readonly IReadOnlySet<OptimizationMode> EsportsOnly =
+        new HashSet<OptimizationMode> { OptimizationMode.EsportsGaming };
 
     private static readonly IReadOnlySet<OptimizationMode> NoDefaultMode =
         new HashSet<OptimizationMode>();
@@ -532,7 +538,7 @@ public static class TweakCatalog
             Risk = TweakRisk.Safe,
             Reversible = true,
             RequiresAdmin = false,
-            DefaultModes = DesktopOnly,
+            DefaultModes = DesktopAndEsports,
             Actions = new[]
             {
                 TweakActionSpec.SetRegString(
@@ -889,6 +895,220 @@ public static class TweakCatalog
             Actions = new[]
             {
                 TweakActionSpec.SetPower(PowerActionType.DesktopScreenAndSleepTimers)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "game_mode_on",
+            TitleKey = "tweak.game_mode_on.title",
+            DescriptionKey = "tweak.game_mode_on.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = DesktopAndEsports,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\GameBar",
+                    "AutoGameModeEnabled",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\GameBar",
+                    "AllowAutoGameMode",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "gpu_hags_enable",
+            TitleKey = "tweak.gpu_hags_enable.title",
+            DescriptionKey = "tweak.gpu_hags_enable.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = EsportsOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
+                    "HwSchMode",
+                    2)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "gpu_windowed_optimizations",
+            TitleKey = "tweak.gpu_windowed_optimizations.title",
+            DescriptionKey = "tweak.gpu_windowed_optimizations.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = DesktopAndEsports,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\DirectX\UserGpuPreferences",
+                    "DirectXUserGlobalSettings",
+                    "SwapEffectUpgradeEnable=1;")
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "gpu_msi_mode",
+            TitleKey = "tweak.gpu_msi_mode.title",
+            DescriptionKey = "tweak.gpu_msi_mode.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = EsportsOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.EnableGpuMsiMode)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "gpu_disable_mpo",
+            TitleKey = "tweak.gpu_disable_mpo.title",
+            DescriptionKey = "tweak.gpu_disable_mpo.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Moderate,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows\Dwm",
+                    "OverlayTestMode",
+                    5)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "game_mmcss_priority",
+            TitleKey = "tweak.game_mmcss_priority.title",
+            DescriptionKey = "tweak.game_mmcss_priority.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = EsportsOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+                    "SystemResponsiveness",
+                    10),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
+                    "GPU Priority",
+                    8),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
+                    "Priority",
+                    6),
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
+                    "Scheduling Category",
+                    "High"),
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile\Tasks\Games",
+                    "SFIO Priority",
+                    "High")
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_disable_pcie_aspm",
+            TitleKey = "tweak.pwr_disable_pcie_aspm.title",
+            DescriptionKey = "tweak.pwr_disable_pcie_aspm.desc",
+            Category = TweakCategory.GamingGpu,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopAndEsports,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DisablePcieAspm)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "net_disable_throttling",
+            TitleKey = "tweak.net_disable_throttling.title",
+            DescriptionKey = "tweak.net_disable_throttling.desc",
+            Category = TweakCategory.Network,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile",
+                    "NetworkThrottlingIndex",
+                    unchecked((int)0xFFFFFFFF))
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "net_tcp_autotuning",
+            TitleKey = "tweak.net_tcp_autotuning.title",
+            DescriptionKey = "tweak.net_tcp_autotuning.desc",
+            Category = TweakCategory.Network,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.OptimizeTcpAutoTuning)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "net_disable_nagle",
+            TitleKey = "tweak.net_disable_nagle.title",
+            DescriptionKey = "tweak.net_disable_nagle.desc",
+            Category = TweakCategory.Network,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = EsportsOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DisableNagleAlgorithm)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "net_disable_nic_powersave",
+            TitleKey = "tweak.net_disable_nic_powersave.title",
+            DescriptionKey = "tweak.net_disable_nic_powersave.desc",
+            Category = TweakCategory.Network,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopAndEsports,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DisableNicPowerSaving)
             }
         },
         new TweakDefinition

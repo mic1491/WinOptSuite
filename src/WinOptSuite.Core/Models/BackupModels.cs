@@ -31,6 +31,7 @@ public sealed class ActionSnapshot
     public int? PreviousUsbSuspendDc { get; set; }
     public int? PreviousCpuAcMaxState { get; set; }
     public int? PreviousCpuDcMaxState { get; set; }
+    public string? ExtraStateJson { get; set; }
 
     public string Detail { get; set; } = "";
 }
