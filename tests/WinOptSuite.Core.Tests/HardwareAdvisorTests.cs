@@ -133,16 +133,93 @@ public sealed class HardwareAdvisorTests
         Assert.False(highDefaults.AutoSwitchLaptopPowerOnAcChange);
     }
 
+    [Fact]
+    public void EvaluateTweaks_AppliesOsSpecificWinUtilTweaks()
+    {
+        var win11 = MakeProfile(FormFactor.Desktop, false, 16.0, DiskMediaType.Ssd, buildNumber: 22631);
+        var win11Eval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, win11, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.True(win11Eval["ux_win11_widgets_off"].IsApplicable);
+        Assert.True(win11Eval["ux_win11_widgets_off"].IsRecommendedChecked);
+        Assert.True(win11Eval["ux_win11_end_task"].IsApplicable);
+        Assert.True(win11Eval["ux_win11_end_task"].IsRecommendedChecked);
+        Assert.False(win11Eval["ux_win10_news_off"].IsApplicable);
+        Assert.False(win11Eval["ux_win10_news_off"].IsRecommendedChecked);
+
+        var win10 = MakeProfile(FormFactor.Laptop, true, 8.0, DiskMediaType.Ssd, buildNumber: 19045);
+        var win10Eval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.Laptop8Gb, win10, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+
+        Assert.False(win10Eval["ux_win11_widgets_off"].IsApplicable);
+        Assert.False(win10Eval["ux_win11_widgets_off"].IsRecommendedChecked);
+        Assert.False(win10Eval["ux_win11_end_task"].IsApplicable);
+        Assert.False(win10Eval["ux_win11_end_task"].IsRecommendedChecked);
+        Assert.True(win10Eval["ux_win10_news_off"].IsApplicable);
+        Assert.True(win10Eval["ux_win10_news_off"].IsRecommendedChecked);
+    }
+
+    [Fact]
+    public void EvaluateTweaks_MouseAccelOnlyAutoCheckedOnDesktop()
+    {
+        var desktop = MakeProfile(FormFactor.Desktop, false, 16.0, DiskMediaType.Ssd);
+        var desktopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, desktop, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+        Assert.True(desktopEval["ux_disable_mouse_accel"].IsRecommendedChecked);
+
+        var laptop = MakeProfile(FormFactor.Laptop, true, 8.0, DiskMediaType.Ssd);
+        var laptopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, laptop, TweakCatalog.All)
+            .ToDictionary(e => e.Definition.Id);
+        Assert.False(laptopEval["ux_disable_mouse_accel"].IsRecommendedChecked);
+    }
+
+    [Fact]
+    public void TweakCatalog_NeverTouchesPrintersSmartCardBluetoothAudioWifiOrSecurityServices()
+    {
+        var protectedServices = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Spooler",
+            "PrintNotify",
+            "PrintWorkflowUserSvc",
+            "SCardSvr",
+            "ScDeviceEnum",
+            "bthserv",
+            "BthAvctpSvc",
+            "WbioSrvc",
+            "Audiosrv",
+            "AudioEndpointBuilder",
+            "WlanSvc",
+            "Dhcp",
+            "Dnscache",
+            "NlaSvc",
+            "wuauserv",
+            "WinDefend",
+            "SecurityHealthService"
+        };
+
+        var touchedServices = TweakCatalog.All
+            .SelectMany(t => t.Actions)
+            .Where(a => a.Kind == TweakActionKind.ServiceStartup)
+            .Select(a => a.ServiceName)
+            .ToList();
+
+        foreach (var svc in touchedServices)
+        {
+            Assert.DoesNotContain(svc, protectedServices);
+        }
+    }
+
     private static HardwareProfile MakeProfile(
         FormFactor formFactor,
         bool hasBattery,
         double ramGb,
         DiskMediaType diskType,
         bool trimEnabled = true,
-        bool hibernateEnabled = true) =>
+        bool hibernateEnabled = true,
+        int buildNumber = 22631) =>
         new()
         {
-            Os = new OsInfo { Name = "Windows 11", BuildNumber = 22631 },
+            Os = new OsInfo { Name = buildNumber >= 22000 ? "Windows 11" : "Windows 10", BuildNumber = buildNumber },
             Cpu = new CpuInfo
             {
                 Name = "12th Gen Intel(R) Core(TM) i5-1240P",

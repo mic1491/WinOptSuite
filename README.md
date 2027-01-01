@@ -21,6 +21,8 @@ Windows 10 / 11 原生 C# (.NET 8 WinForms) 硬體感知系統優化與系統匣
    - **安全版**：僅預設勾選 100% 可還原且安全風險項目（排除清除暫存與關閉休眠）；套用前自動建立還原點。
    - **CPU 排程保護**：現代 Intel 大小核與 AMD 多核絕不修改 Core Parking 或停用核心，交由 Windows 排程器穩定處理。
    - **SSD / HDD 分流**：SSD 自動保留搜尋索引（`WSearch`）與 `SysMain`，並檢查 TRIM；HDD 自動將兩者改為手動減少讀寫卡頓。
+   - **Chris Titus WinUtil 安全精選（依 Win10/11 與桌機/筆電自動篩選）**：關閉活動歷程同步、意見反應提醒、Wi-Fi 感知熱點回報、Windows Update 僅限區網傳遞、啟用儲存空間感知器、檔案總管預設開啟「本機」並隱藏 OneDrive 廣告、Win11 關閉小工具與開啟工作列右鍵「結束工作」、Win10 關閉新聞與興趣、桌機預設關閉滑鼠加速（筆電保留觸控板加速）、延伸安全背景服務改手動。
+   - **日常硬體零影響保護**：嚴格不碰印表機（`Spooler` / `PrintNotify`）、讀卡機（`SCardSvr` 健保卡／自然人憑證）、藍牙（`bthserv`）、Windows Hello（`WbioSrvc`）、音效（`Audiosrv`）、Wi-Fi（`WlanSvc`）、Windows Update 與 Defender。
 
 3. **開機啟動項管理**
    - 讀取 `HKCU/HKLM Run`、`WOW6432Node Run` 與啟動資料夾。

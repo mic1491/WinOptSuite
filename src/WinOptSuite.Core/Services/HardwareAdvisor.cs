@@ -130,7 +130,7 @@ public static partial class HardwareAdvisor
             {
                 if (tweak.Id is "bg_uwp_apps" or "bg_startup_delay" or "bg_edge_prelaunch"
                     or "ux_menu_show_delay" or "ux_window_animations" or "ux_transparency"
-                    or "svc_nonessential_manual")
+                    or "svc_nonessential_manual" or "svc_winutil_extra_manual")
                 {
                     isChecked = true;
                     reasonKey = isLegacyCpu ? "reason.legacy_cpu_aggressive" : "reason.low_ram_aggressive";
@@ -147,9 +147,41 @@ public static partial class HardwareAdvisor
                 }
             }
 
-            // SSD vs HDD rules
+            // OS, Disk, and Form-Factor rules
             switch (tweak.Id)
             {
+                case "ux_win11_widgets_off":
+                case "ux_win11_end_task":
+                    if (!profile.Os.IsWindows11)
+                    {
+                        isChecked = false;
+                        isApplicable = false;
+                        reasonKey = "reason.win11_only";
+                    }
+                    break;
+
+                case "ux_win10_news_off":
+                    if (profile.Os.IsWindows11)
+                    {
+                        isChecked = false;
+                        isApplicable = false;
+                        reasonKey = "reason.win10_only";
+                    }
+                    break;
+
+                case "ux_disable_mouse_accel":
+                    if (isLaptop)
+                    {
+                        isChecked = false;
+                        reasonKey = "reason.laptop_keep_touchpad_accel";
+                    }
+                    else if (mode == OptimizationMode.DesktopPerformance)
+                    {
+                        isChecked = true;
+                        reasonKey = "reason.desktop_mouse_precision";
+                    }
+                    break;
+
                 case "disk_hdd_sysmain_manual":
                 case "disk_hdd_search_manual":
                     if (primaryDisk == DiskMediaType.Ssd)

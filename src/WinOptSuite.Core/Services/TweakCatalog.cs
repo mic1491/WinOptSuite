@@ -314,6 +314,246 @@ public static class TweakCatalog
         },
         new TweakDefinition
         {
+            Id = "priv_activity_history",
+            TitleKey = "tweak.priv_activity_history.title",
+            DescriptionKey = "tweak.priv_activity_history.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\System",
+                    "EnableActivityFeed",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\System",
+                    "PublishUserActivities",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\System",
+                    "UploadUserActivities",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_feedback_diagnostics",
+            TitleKey = "tweak.priv_feedback_diagnostics.title",
+            DescriptionKey = "tweak.priv_feedback_diagnostics.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"SOFTWARE\Microsoft\Siuf\Rules",
+                    "NumberOfSIUFInPeriod",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DataCollection",
+                    "DoNotShowFeedbackNotifications",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Privacy",
+                    "TailoredExperiencesWithDiagnosticDataEnabled",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_delivery_opt_lan",
+            TitleKey = "tweak.priv_delivery_opt_lan.title",
+            DescriptionKey = "tweak.priv_delivery_opt_lan.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+                    "DODownloadMode",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_wifi_sense",
+            TitleKey = "tweak.priv_wifi_sense.title",
+            DescriptionKey = "tweak.priv_wifi_sense.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"Software\Microsoft\PolicyManager\default\WiFi\AllowWiFiHotSpotReporting",
+                    "Value",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"Software\Microsoft\PolicyManager\default\WiFi\AllowAutoConnectToWiFiSenseHotspots",
+                    "Value",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "bg_storage_sense",
+            TitleKey = "tweak.bg_storage_sense.title",
+            DescriptionKey = "tweak.bg_storage_sense.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\StorageSense\Parameters\StoragePolicy",
+                    "01",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_win11_widgets_off",
+            TitleKey = "tweak.ux_win11_widgets_off.title",
+            DescriptionKey = "tweak.ux_win11_widgets_off.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Dsh",
+                    "AllowNewsAndInterests",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                    "TaskbarDa",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_win10_news_off",
+            TitleKey = "tweak.ux_win10_news_off.title",
+            DescriptionKey = "tweak.ux_win10_news_off.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\Windows Feeds",
+                    "EnableFeeds",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Feeds",
+                    "ShellFeedsTaskbarViewMode",
+                    2)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_win11_end_task",
+            TitleKey = "tweak.ux_win11_end_task.title",
+            DescriptionKey = "tweak.ux_win11_end_task.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings",
+                    "TaskbarEndTask",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_explorer_this_pc",
+            TitleKey = "tweak.ux_explorer_this_pc.title",
+            DescriptionKey = "tweak.ux_explorer_this_pc.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                    "LaunchTo",
+                    1),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
+                    "ShowSyncProviderNotifications",
+                    0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_disable_mouse_accel",
+            TitleKey = "tweak.ux_disable_mouse_accel.title",
+            DescriptionKey = "tweak.ux_disable_mouse_accel.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Control Panel\Mouse",
+                    "MouseSpeed",
+                    "0"),
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Control Panel\Mouse",
+                    "MouseThreshold1",
+                    "0"),
+                TweakActionSpec.SetRegString(
+                    RegistryHiveType.Hkcu,
+                    @"Control Panel\Mouse",
+                    "MouseThreshold2",
+                    "0")
+            }
+        },
+        new TweakDefinition
+        {
             Id = "svc_telemetry_manual",
             TitleKey = "tweak.svc_telemetry_manual.title",
             DescriptionKey = "tweak.svc_telemetry_manual.desc",
@@ -346,6 +586,26 @@ public static class TweakCatalog
                 TweakActionSpec.SetService("WerSvc", ServiceStartupMode.Manual),
                 TweakActionSpec.SetService("Fax", ServiceStartupMode.Manual),
                 TweakActionSpec.SetService("RemoteRegistry", ServiceStartupMode.Manual)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "svc_winutil_extra_manual",
+            TitleKey = "tweak.svc_winutil_extra_manual.title",
+            DescriptionKey = "tweak.svc_winutil_extra_manual.desc",
+            Category = TweakCategory.Services,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetService("WMPNetworkSvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("TrkWks", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("wisvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("SEMgrSvc", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("WalletService", ServiceStartupMode.Manual),
+                TweakActionSpec.SetService("AssignedAccessManagerSvc", ServiceStartupMode.Manual)
             }
         },
         new TweakDefinition
