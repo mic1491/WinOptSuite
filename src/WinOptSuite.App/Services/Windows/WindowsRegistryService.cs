@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
@@ -39,6 +40,13 @@ public sealed class WindowsRegistryService : IRegistryService
         uint uiParam,
         ref ANIMATIONINFO pvParam,
         uint fWinIni);
+
+    public bool SubKeyExists(RegistryHiveType hive, string keyPath)
+    {
+        using var baseKey = OpenBase(hive);
+        using var subKey = baseKey.OpenSubKey(keyPath, writable: false);
+        return subKey is not null;
+    }
 
     public RegistryValueReadResult ReadValue(RegistryHiveType hive, string keyPath, string valueName)
     {
@@ -107,6 +115,12 @@ public sealed class WindowsRegistryService : IRegistryService
         subKey?.DeleteValue(valueName, throwOnMissingValue: false);
     }
 
+    public void DeleteSubKeyTree(RegistryHiveType hive, string keyPath)
+    {
+        using var baseKey = OpenBase(hive);
+        baseKey.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+    }
+
     public void BroadcastSettingsChanged()
     {
         try
@@ -125,6 +139,42 @@ public sealed class WindowsRegistryService : IRegistryService
         catch
         {
             // Non-fatal UI refresh broadcast.
+        }
+    }
+
+    public void RestartExplorer()
+    {
+        try
+        {
+            foreach (var proc in Process.GetProcessesByName("explorer"))
+            {
+                try
+                {
+                    proc.Kill();
+                    proc.WaitForExit(3000);
+                }
+                catch
+                {
+                    // Ignore individual kill races.
+                }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+
+            if (Process.GetProcessesByName("explorer").Length == 0)
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch
+        {
+            // Non-fatal if Explorer auto-restarts on its own.
         }
     }
 

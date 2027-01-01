@@ -152,6 +152,7 @@ public static partial class HardwareAdvisor
             {
                 case "ux_win11_widgets_off":
                 case "ux_win11_end_task":
+                case "ux_win11_classic_context_menu":
                     if (!profile.Os.IsWindows11)
                     {
                         isChecked = false;
@@ -272,6 +273,7 @@ public static partial class HardwareAdvisor
                     break;
 
                 case "pwr_desktop_high_perf":
+                case "pwr_desktop_no_power_throttling":
                 case "pwr_usb_no_suspend":
                 case "pwr_desktop_timers":
                     if (isLaptop)
@@ -283,6 +285,15 @@ public static partial class HardwareAdvisor
                     {
                         isChecked = true;
                         reasonKey = "reason.desktop_power_opt";
+                    }
+                    break;
+
+                case "pwr_desktop_ultimate_perf":
+                    if (isLaptop)
+                    {
+                        isApplicable = false;
+                        isChecked = false;
+                        reasonKey = "reason.laptop_skip_desktop_power";
                     }
                     break;
             }

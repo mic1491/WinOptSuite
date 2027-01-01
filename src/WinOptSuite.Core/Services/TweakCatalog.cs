@@ -677,6 +677,98 @@ public static class TweakCatalog
         },
         new TweakDefinition
         {
+            Id = "disk_ntfs_no_last_access",
+            TitleKey = "tweak.disk_ntfs_no_last_access.title",
+            DescriptionKey = "tweak.disk_ntfs_no_last_access.desc",
+            Category = TweakCategory.Disk,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SYSTEM\CurrentControlSet\Control\FileSystem",
+                    "NtfsDisableLastAccessUpdate",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_win11_classic_context_menu",
+            TitleKey = "tweak.ux_win11_classic_context_menu.title",
+            DescriptionKey = "tweak.ux_win11_classic_context_menu.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            RequiresExplorerRestart = true,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.CreateRegSubkeyWithDefault(
+                    RegistryHiveType.Hkcu,
+                    @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32",
+                    "",
+                    @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}")
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "wu_unthrottle_bandwidth",
+            TitleKey = "tweak.wu_unthrottle_bandwidth.title",
+            DescriptionKey = "tweak.wu_unthrottle_bandwidth.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+                    "DOMaxForegroundDownloadBandwidth",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+                    "DOMaxBackgroundDownloadBandwidth",
+                    0),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+                    "DOPercentageMaxForegroundBandwidth",
+                    100),
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization",
+                    "DOPercentageMaxBackgroundBandwidth",
+                    100)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "wu_exclude_drivers",
+            TitleKey = "tweak.wu_exclude_drivers.title",
+            DescriptionKey = "tweak.wu_exclude_drivers.desc",
+            Category = TweakCategory.Background,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = LaptopAndDesktop,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate",
+                    "ExcludeWUDriversInQualityUpdate",
+                    1)
+            }
+        },
+        new TweakDefinition
+        {
             Id = "pwr_laptop_dual_mode",
             TitleKey = "tweak.pwr_laptop_dual_mode.title",
             DescriptionKey = "tweak.pwr_laptop_dual_mode.desc",
@@ -718,6 +810,40 @@ public static class TweakCatalog
             Actions = new[]
             {
                 TweakActionSpec.SetPower(PowerActionType.DesktopHighPerformance)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_desktop_ultimate_perf",
+            TitleKey = "tweak.pwr_desktop_ultimate_perf.title",
+            DescriptionKey = "tweak.pwr_desktop_ultimate_perf.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.DesktopUltimatePerformance)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "pwr_desktop_no_power_throttling",
+            TitleKey = "tweak.pwr_desktop_no_power_throttling.title",
+            DescriptionKey = "tweak.pwr_desktop_no_power_throttling.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = DesktopOnly,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(
+                    RegistryHiveType.Hklm,
+                    @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling",
+                    "PowerThrottlingOff",
+                    1)
             }
         },
         new TweakDefinition

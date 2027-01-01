@@ -25,6 +25,8 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly IStartupManager _startupManager;
     private readonly IAppxManager _appxManager;
     private readonly IAutostartTaskService _autostartTask;
+    private readonly ILiveMonitorService _liveMonitor;
+    private readonly IMaintenanceService _maintenanceService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _initialDryRun;
@@ -68,6 +70,8 @@ public sealed class TrayApplicationContext : ApplicationContext
         IStartupManager startupManager,
         IAppxManager appxManager,
         IAutostartTaskService autostartTask,
+        ILiveMonitorService liveMonitor,
+        IMaintenanceService maintenanceService,
         ILocalizationService localization,
         AppSettings settings,
         bool startHiddenInTray,
@@ -85,6 +89,8 @@ public sealed class TrayApplicationContext : ApplicationContext
         _startupManager = startupManager;
         _appxManager = appxManager;
         _autostartTask = autostartTask;
+        _liveMonitor = liveMonitor;
+        _maintenanceService = maintenanceService;
         _loc = localization;
         _settings = settings;
         _initialDryRun = initialDryRun;
@@ -258,6 +264,8 @@ public sealed class TrayApplicationContext : ApplicationContext
                 _startupManager,
                 _appxManager,
                 _autostartTask,
+                _liveMonitor,
+                _maintenanceService,
                 _loc,
                 _settings,
                 _initialDryRun);

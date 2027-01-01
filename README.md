@@ -40,8 +40,17 @@ Windows 10 / 11 原生 C# (.NET 8 WinForms) 硬體感知系統優化與系統匣
    - 支援透過排程工作建立「開機自動隱藏常駐（`--tray`）」，避免跳黑窗與重複 UAC。
 
 6. **完整備份與復原**
-   - 每次真實修改前，將 Registry 原始值（含原本不存在的鍵）、服務啟動類型、電源設定寫入 `%LOCALAPPDATA%\WinOptSuite\backup_history.json`。
+   - 每次真實修改前，將 Registry 原始值（含原本不存在的鍵／整層子機碼如 Win11 傳統右鍵選單）、服務啟動類型、電源設定寫入 `%LOCALAPPDATA%\WinOptSuite\backup_history.json`。
    - 支援**單項復原**、**整批復原**與快速開啟 Windows 系統還原（`rstrui.exe`）。
+
+7. **即時監控分頁（純淨免驅動）**
+   - 監看 CPU% / 頻率、RAM%、GPU% / VRAM（NVIDIA 透過官方 `nvml.dll` 顯示溫度與功耗）、即時網速（↓/↑）、磁碟讀寫（MB/s）、各磁碟槽剩餘空間、SSD 剩餘壽命% / 溫度 / 通電時數與筆電電池健康度。
+   - **絕不載入 `WinRing0`**，零防毒誤報、不衝突遊戲防作弊。
+
+8. **維護與網路工具分頁**
+   - 一鍵清空重置 Windows Update 下載快取（修復更新卡在 0% / 99%）。
+   - 一鍵切換高速 DNS（Cloudflare `1.1.1.1` / Google `8.8.8.8` / Quad9 `9.9.9.9` / 恢復 DHCP）＋ 清除 DNS 快取。
+   - 一鍵背景執行 `DISM /RestoreHealth` 與 `sfc /scannow`（即時輸出進度，不跳黑窗）。
 
 ---
 

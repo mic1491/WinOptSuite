@@ -90,13 +90,47 @@ public sealed class TweakExecutionEngineTests
         Assert.All(store.Load().Records, r => Assert.True(r.IsReverted));
     }
 
+    [Fact]
+    public async Task Win11ClassicContextMenu_CreatesSubkeyRestartsExplorerAndDeletesTreeOnRevert()
+    {
+        var reg = new FakeRegistryService();
+        var engine = new TweakExecutionEngine(
+            reg,
+            new FakeServiceControlService(),
+            new FakePowerConfigService(),
+            new FakeRestorePointService(),
+            new FakeTempCleanupService(),
+            new FakeBackupStore(),
+            new LocalizationService("zh-TW"));
+
+        var tweak = TweakCatalog.All.Single(t => t.Id == "ux_win11_classic_context_menu");
+        var apply = await engine.ApplyAsync(OptimizationMode.DesktopPerformance, new[] { tweak }, new AppSettings { CreateRestorePointBeforeApply = false }, dryRun: false);
+
+        Assert.Equal(1, apply.AppliedCount);
+        Assert.Equal(1, reg.ExplorerRestartCount);
+        Assert.True(reg.SubKeyExists(RegistryHiveType.Hkcu, @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32"));
+
+        var revert = await engine.RevertBatchAsync(apply.BatchId);
+        Assert.Equal(1, revert.RevertedCount);
+        Assert.Equal(2, reg.ExplorerRestartCount);
+        Assert.Contains(@"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}", reg.DeletedTrees);
+        Assert.False(reg.SubKeyExists(RegistryHiveType.Hkcu, @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32"));
+    }
+
     private sealed class FakeRegistryService : IRegistryService
     {
         private readonly Dictionary<string, RegistryValueReadResult> _store = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _keys = new(StringComparer.OrdinalIgnoreCase);
+        public List<string> DeletedTrees { get; } = new();
         public int WriteCount { get; private set; }
         public int BroadcastCount { get; private set; }
+        public int ExplorerRestartCount { get; private set; }
 
-        public void Seed(RegistryHiveType hive, string key, string name, RegistryKind kind, int? dwordValue = null, string? stringValue = null) =>
+        public bool SubKeyExists(RegistryHiveType hive, string keyPath) => _keys.Contains($"{hive}|{keyPath}");
+
+        public void Seed(RegistryHiveType hive, string key, string name, RegistryKind kind, int? dwordValue = null, string? stringValue = null)
+        {
+            _keys.Add($"{hive}|{key}");
             _store[Key(hive, key, name)] = new RegistryValueReadResult
             {
                 Exists = true,
@@ -104,6 +138,7 @@ public sealed class TweakExecutionEngineTests
                 DWordValue = dwordValue,
                 StringValue = stringValue
             };
+        }
 
         public RegistryValueReadResult ReadValue(RegistryHiveType hive, string keyPath, string valueName) =>
             _store.TryGetValue(Key(hive, keyPath, valueName), out var res)
@@ -113,6 +148,7 @@ public sealed class TweakExecutionEngineTests
         public void WriteValue(RegistryHiveType hive, string keyPath, string valueName, RegistryKind kind, int? dwordValue = null, string? stringValue = null, long? qwordValue = null, byte[]? binaryValue = null)
         {
             WriteCount++;
+            _keys.Add($"{hive}|{keyPath}");
             _store[Key(hive, keyPath, valueName)] = new RegistryValueReadResult
             {
                 Exists = true,
@@ -127,7 +163,19 @@ public sealed class TweakExecutionEngineTests
         public void DeleteValue(RegistryHiveType hive, string keyPath, string valueName) =>
             _store.Remove(Key(hive, keyPath, valueName));
 
+        public void DeleteSubKeyTree(RegistryHiveType hive, string keyPath)
+        {
+            DeletedTrees.Add(keyPath);
+            string prefix = $"{hive}|{keyPath}";
+            _keys.RemoveWhere(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+            foreach (var k in _store.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList())
+            {
+                _store.Remove(k);
+            }
+        }
+
         public void BroadcastSettingsChanged() => BroadcastCount++;
+        public void RestartExplorer() => ExplorerRestartCount++;
 
         private static string Key(RegistryHiveType hive, string path, string name) => $"{hive}|{path}|{name}";
     }

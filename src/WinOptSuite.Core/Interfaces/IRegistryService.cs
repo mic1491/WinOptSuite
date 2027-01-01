@@ -14,8 +14,11 @@ public sealed record RegistryValueReadResult
 
 public interface IRegistryService
 {
+    bool SubKeyExists(RegistryHiveType hive, string keyPath);
     RegistryValueReadResult ReadValue(RegistryHiveType hive, string keyPath, string valueName);
     void WriteValue(RegistryHiveType hive, string keyPath, string valueName, RegistryKind kind, int? dwordValue = null, string? stringValue = null, long? qwordValue = null, byte[]? binaryValue = null);
     void DeleteValue(RegistryHiveType hive, string keyPath, string valueName);
+    void DeleteSubKeyTree(RegistryHiveType hive, string keyPath);
     void BroadcastSettingsChanged();
+    void RestartExplorer();
 }

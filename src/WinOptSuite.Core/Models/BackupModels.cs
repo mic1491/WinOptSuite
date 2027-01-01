@@ -9,6 +9,8 @@ public sealed class ActionSnapshot
     public string KeyPath { get; set; } = "";
     public string ValueName { get; set; } = "";
     public bool ExistedBefore { get; set; }
+    public bool KeyExistedBefore { get; set; }
+    public string? DeleteTreeOnRevertPath { get; set; }
     public RegistryKind? PreviousKind { get; set; }
     public int? PreviousDWordValue { get; set; }
     public string? PreviousStringValue { get; set; }
@@ -43,6 +45,7 @@ public sealed class TweakChangeRecord
     public string TitleKey { get; set; } = "";
     public string Summary { get; set; } = "";
     public bool Reversible { get; set; } = true;
+    public bool RequiresExplorerRestart { get; set; }
     public List<ActionSnapshot> ActionSnapshots { get; set; } = new();
     public bool IsReverted { get; set; }
     public DateTime? RevertedAtUtc { get; set; }

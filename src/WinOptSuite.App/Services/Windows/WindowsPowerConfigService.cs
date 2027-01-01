@@ -10,6 +10,7 @@ namespace WinOptSuite.App.Services.Windows;
 public sealed partial class WindowsPowerConfigService : IPowerConfigService
 {
     private const string HighPerformanceGuid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+    private const string UltimatePerformanceGuid = "e9a42b02-d5df-448d-aa00-03f14749eb61";
     private const string BalancedGuid = "381b4222-f694-41f0-9685-ff5bb260df2e";
     private const string OverlayBetterPerformanceGuid = "00000000-0000-0000-0000-000000000000";
     private const string OverlayBestPerformanceGuid = "ded574b5-45a0-4f42-8737-46345c09c238";
@@ -78,6 +79,12 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 return activated ? "PowerPlan=HighPerformance" : "PowerPlan=BestPerformanceOverlay";
             }
 
+            case PowerActionType.DesktopUltimatePerformance:
+            {
+                bool activated = await TryActivateSchemeOrOverlayAsync(UltimatePerformanceGuid, OverlayBestPerformanceGuid, cancellationToken);
+                return activated ? "PowerPlan=UltimatePerformance" : "PowerPlan=BestPerformanceOverlay";
+            }
+
             case PowerActionType.LaptopAcHighBatteryBalanced:
             {
                 // Always keep hibernation enabled on laptops and avoid touching core parking.
@@ -138,6 +145,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
         switch (snapshot.PowerAction)
         {
             case PowerActionType.DesktopHighPerformance:
+            case PowerActionType.DesktopUltimatePerformance:
                 if (!string.IsNullOrWhiteSpace(snapshot.PreviousPowerSchemeGuid))
                 {
                     await HiddenProcessRunner.RunAsync("powercfg", $"/setactive {snapshot.PreviousPowerSchemeGuid}", cancellationToken: cancellationToken);

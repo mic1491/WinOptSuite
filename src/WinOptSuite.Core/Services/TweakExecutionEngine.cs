@@ -49,6 +49,7 @@ public sealed class TweakExecutionEngine
         int applied = 0, skipped = 0, failed = 0;
         RestorePointResult? restoreResult = null;
         bool registryUiTouched = false;
+        bool needsExplorerRestart = false;
 
         if (selectedTweaks.Count == 0)
         {
@@ -144,6 +145,35 @@ public sealed class TweakExecutionEngine
                             break;
                         }
 
+                        case TweakActionKind.RegistrySubkeyCreate:
+                        {
+                            bool keyExisted = _registry.SubKeyExists(action.Hive, action.KeyPath);
+                            var prev = _registry.ReadValue(action.Hive, action.KeyPath, action.ValueName);
+                            snapshots.Add(new ActionSnapshot
+                            {
+                                Kind = TweakActionKind.RegistrySubkeyCreate,
+                                Hive = action.Hive,
+                                KeyPath = action.KeyPath,
+                                ValueName = action.ValueName,
+                                KeyExistedBefore = keyExisted,
+                                DeleteTreeOnRevertPath = action.DeleteTreeOnRevertPath ?? action.KeyPath,
+                                ExistedBefore = prev.Exists,
+                                PreviousKind = prev.Exists ? prev.Kind : null,
+                                PreviousStringValue = prev.StringValue,
+                                Detail = DescribeAction(action)
+                            });
+
+                            _registry.WriteValue(
+                                action.Hive,
+                                action.KeyPath,
+                                action.ValueName,
+                                RegistryKind.String,
+                                stringValue: action.StringValue ?? "");
+
+                            summaryParts.Add($"SubkeyCreated:{action.KeyPath}");
+                            break;
+                        }
+
                         case TweakActionKind.ServiceStartup:
                         {
                             var prevMode = _services.GetStartupMode(action.ServiceName);
@@ -186,6 +216,11 @@ public sealed class TweakExecutionEngine
                     }
                 }
 
+                if (tweak.RequiresExplorerRestart)
+                {
+                    needsExplorerRestart = true;
+                }
+
                 if (snapshots.Count > 0 || !tweak.Reversible)
                 {
                     var record = new TweakChangeRecord
@@ -197,6 +232,7 @@ public sealed class TweakExecutionEngine
                         TitleKey = tweak.TitleKey,
                         Summary = string.Join("; ", summaryParts),
                         Reversible = tweak.Reversible && snapshots.Count > 0,
+                        RequiresExplorerRestart = tweak.RequiresExplorerRestart,
                         ActionSnapshots = snapshots
                     };
                     _backupStore.AppendRecord(record);
@@ -215,6 +251,12 @@ public sealed class TweakExecutionEngine
         if (!dryRun && registryUiTouched)
         {
             _registry.BroadcastSettingsChanged();
+        }
+
+        if (!dryRun && needsExplorerRestart)
+        {
+            _registry.RestartExplorer();
+            progress?.Report(new ExecutionLogEntry(DateTime.UtcNow, _loc.T("log.explorer_restarted")));
         }
 
         progress?.Report(new ExecutionLogEntry(DateTime.UtcNow, _loc.T("log.apply_done", applied, skipped, failed)));
@@ -244,6 +286,11 @@ public sealed class TweakExecutionEngine
         if (result.RevertedCount > 0)
         {
             _registry.BroadcastSettingsChanged();
+            if (record.RequiresExplorerRestart)
+            {
+                _registry.RestartExplorer();
+                progress?.Report(new ExecutionLogEntry(DateTime.UtcNow, _loc.T("log.explorer_restarted")));
+            }
         }
 
         return result;
@@ -261,6 +308,7 @@ public sealed class TweakExecutionEngine
             .ToList();
 
         int reverted = 0, failed = 0;
+        bool needsExplorerRestart = false;
         foreach (var record in records)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -271,6 +319,10 @@ public sealed class TweakExecutionEngine
             {
                 record.IsReverted = true;
                 record.RevertedAtUtc = DateTime.UtcNow;
+                if (record.RequiresExplorerRestart)
+                {
+                    needsExplorerRestart = true;
+                }
             }
         }
 
@@ -278,6 +330,11 @@ public sealed class TweakExecutionEngine
         if (reverted > 0)
         {
             _registry.BroadcastSettingsChanged();
+            if (needsExplorerRestart)
+            {
+                _registry.RestartExplorer();
+                progress?.Report(new ExecutionLogEntry(DateTime.UtcNow, _loc.T("log.explorer_restarted")));
+            }
         }
 
         progress?.Report(new ExecutionLogEntry(DateTime.UtcNow, _loc.T("log.revert_done", reverted, failed)));
@@ -323,6 +380,22 @@ public sealed class TweakExecutionEngine
                         }
                         break;
 
+                    case TweakActionKind.RegistrySubkeyCreate:
+                        if (!snap.KeyExistedBefore)
+                        {
+                            _registry.DeleteSubKeyTree(snap.Hive, snap.DeleteTreeOnRevertPath ?? snap.KeyPath);
+                        }
+                        else if (snap.ExistedBefore)
+                        {
+                            _registry.WriteValue(
+                                snap.Hive,
+                                snap.KeyPath,
+                                snap.ValueName,
+                                snap.PreviousKind ?? RegistryKind.String,
+                                stringValue: snap.PreviousStringValue ?? "");
+                        }
+                        break;
+
                     case TweakActionKind.ServiceStartup:
                         if (snap.PreviousServiceStart.HasValue)
                         {
@@ -355,6 +428,7 @@ public sealed class TweakExecutionEngine
     private static string DescribeAction(TweakActionSpec action) => action.Kind switch
     {
         TweakActionKind.RegistrySet => $"{action.Hive}\\{action.KeyPath}\\{action.ValueName} = {(action.ValueKind == RegistryKind.String ? action.StringValue : action.DWordValue)}",
+        TweakActionKind.RegistrySubkeyCreate => $"CreateKey {action.Hive}\\{action.KeyPath} (Default)=\"{action.StringValue ?? ""}\"",
         TweakActionKind.ServiceStartup => $"Service {action.ServiceName} -> {action.StartupMode}",
         TweakActionKind.PowerConfig => $"Power {action.PowerAction}",
         TweakActionKind.TempCleanup => "Clean %TEMP% & Windows\\Temp",

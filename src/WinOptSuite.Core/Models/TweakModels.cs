@@ -44,6 +44,7 @@ public enum PowerActionType
 {
     LaptopAcHighBatteryBalanced,
     DesktopHighPerformance,
+    DesktopUltimatePerformance,
     DisableHibernation,
     EnableHibernation,
     DisableUsbSelectiveSuspend,
@@ -53,6 +54,7 @@ public enum PowerActionType
 public enum TweakActionKind
 {
     RegistrySet,
+    RegistrySubkeyCreate,
     ServiceStartup,
     PowerConfig,
     TempCleanup
@@ -69,6 +71,7 @@ public sealed record TweakActionSpec
     public RegistryKind ValueKind { get; init; } = RegistryKind.DWord;
     public int? DWordValue { get; init; }
     public string? StringValue { get; init; }
+    public string? DeleteTreeOnRevertPath { get; init; }
 
     // Service action fields
     public string ServiceName { get; init; } = "";
@@ -98,6 +101,18 @@ public sealed record TweakActionSpec
             ValueName = valueName,
             ValueKind = RegistryKind.String,
             StringValue = value
+        };
+
+    public static TweakActionSpec CreateRegSubkeyWithDefault(RegistryHiveType hive, string keyPath, string defaultValue, string deleteTreeOnRevertPath) =>
+        new()
+        {
+            Kind = TweakActionKind.RegistrySubkeyCreate,
+            Hive = hive,
+            KeyPath = keyPath,
+            ValueName = "",
+            ValueKind = RegistryKind.String,
+            StringValue = defaultValue,
+            DeleteTreeOnRevertPath = deleteTreeOnRevertPath
         };
 
     public static TweakActionSpec SetService(string serviceName, ServiceStartupMode mode, bool stopIfRunning = true) =>
@@ -132,6 +147,7 @@ public sealed record TweakDefinition
     public TweakRisk Risk { get; init; } = TweakRisk.Safe;
     public bool Reversible { get; init; } = true;
     public bool RequiresAdmin { get; init; }
+    public bool RequiresExplorerRestart { get; init; }
     public IReadOnlySet<OptimizationMode> DefaultModes { get; init; } = new HashSet<OptimizationMode>();
     public IReadOnlyList<TweakActionSpec> Actions { get; init; } = Array.Empty<TweakActionSpec>();
 }

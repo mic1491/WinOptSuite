@@ -20,6 +20,8 @@ public sealed class MainForm : Form
     private readonly IStartupManager _startupManager;
     private readonly IAppxManager _appxManager;
     private readonly IAutostartTaskService _autostartTask;
+    private readonly ILiveMonitorService _liveMonitor;
+    private readonly IMaintenanceService _maintenanceService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _isAdmin;
@@ -32,9 +34,13 @@ public sealed class MainForm : Form
     private IReadOnlyList<StartupItem> _startupItems = Array.Empty<StartupItem>();
     private IReadOnlyList<InstalledAppxItem> _appxItems = Array.Empty<InstalledAppxItem>();
     private List<TweakChangeRecord> _historyRecords = new();
+    private LiveSystemSnapshot? _lastMonitorSnapshot;
 
+    private readonly System.Windows.Forms.Timer _monitorTimer = new() { Interval = 2000 };
     private bool _suppressUiEvents;
     private bool _isBusy;
+    private bool _isMonitorPolling;
+    private bool _isToolRunning;
 
     // Header
     private Label _lblTitle = null!;
@@ -52,6 +58,8 @@ public sealed class MainForm : Form
     private TabControl _tabs = null!;
     private TabPage _tabOverview = null!;
     private TabPage _tabTweaks = null!;
+    private TabPage _tabMonitor = null!;
+    private TabPage _tabTools = null!;
     private TabPage _tabStartup = null!;
     private TabPage _tabAppx = null!;
     private TabPage _tabTray = null!;
@@ -59,6 +67,32 @@ public sealed class MainForm : Form
 
     // Overview hardware cards
     private readonly Dictionary<string, (Label Title, Label Value, Label Sub)> _hwCards = new();
+
+    // Live Monitor tab controls
+    private Label _lblMonitorNote = null!;
+    private readonly Dictionary<string, (Label Title, Label Value, Label Sub)> _monCards = new();
+    private GroupBox _grpDrives = null!;
+    private ListView _lvDrives = null!;
+    private GroupBox _grpDiskHealth = null!;
+    private ListView _lvDiskHealth = null!;
+    private Button _btnRefreshHealth = null!;
+
+    // Maintenance & Network Tools tab controls
+    private GroupBox _grpToolsWu = null!;
+    private Label _lblToolsWuDesc = null!;
+    private Button _btnToolsWuReset = null!;
+    private GroupBox _grpToolsDns = null!;
+    private Button _btnDnsCf = null!;
+    private Button _btnDnsGoogle = null!;
+    private Button _btnDnsQuad9 = null!;
+    private Button _btnDnsDhcp = null!;
+    private Button _btnDnsFlush = null!;
+    private GroupBox _grpToolsRepair = null!;
+    private Label _lblToolsRepairDesc = null!;
+    private Button _btnRunDism = null!;
+    private Button _btnRunSfc = null!;
+    private GroupBox _grpToolsLog = null!;
+    private TextBox _txtToolsLog = null!;
 
     // Overview mode cards
     private readonly Dictionary<OptimizationMode, (Panel Card, Label Badge, Label Title, Label Desc, Button Btn)> _modeCards = new();
@@ -135,6 +169,8 @@ public sealed class MainForm : Form
         IStartupManager startupManager,
         IAppxManager appxManager,
         IAutostartTaskService autostartTask,
+        ILiveMonitorService liveMonitor,
+        IMaintenanceService maintenanceService,
         ILocalizationService localization,
         AppSettings settings,
         bool initialDryRun)
@@ -147,6 +183,8 @@ public sealed class MainForm : Form
         _startupManager = startupManager;
         _appxManager = appxManager;
         _autostartTask = autostartTask;
+        _liveMonitor = liveMonitor;
+        _maintenanceService = maintenanceService;
         _loc = localization;
         _settings = settings;
         _isAdmin = ElevationHelper.IsAdministrator();
@@ -163,6 +201,15 @@ public sealed class MainForm : Form
         UpdateLiveMetrics(_hardwareDetector.GetCurrentCpuUsagePercent(), _hardwareDetector.GetCurrentRamInfo());
         LoadHistoryList();
 
+        _monitorTimer.Tick += async (_, _) =>
+        {
+            if (Visible && _tabs.SelectedTab == _tabMonitor)
+            {
+                await PollLiveMonitorAsync(forceSlowRefresh: false);
+            }
+        };
+        _monitorTimer.Start();
+
         _loc.LanguageChanged += (_, _) =>
         {
             if (IsDisposed) return;
@@ -173,9 +220,14 @@ public sealed class MainForm : Form
             RebuildStartupListView();
             RebuildAppxListView();
             LoadHistoryList();
+            if (_lastMonitorSnapshot is not null)
+            {
+                RenderLiveMonitorSnapshot(_lastMonitorSnapshot);
+            }
         };
 
         FormClosing += OnMainFormClosing;
+        FormClosed += (_, _) => _monitorTimer.Stop();
         Shown += async (_, _) =>
         {
             await RefreshHardwareAsync(applyRecommendedMode: true);
@@ -353,9 +405,11 @@ public sealed class MainForm : Form
         root.Controls.Add(bannerStack, 0, 1);
 
         // Tabs
-        _tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 6) };
+        _tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(10, 6) };
         _tabOverview = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabTweaks = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
+        _tabMonitor = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
+        _tabTools = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabStartup = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabAppx = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
         _tabTray = new TabPage { BackColor = Color.FromArgb(245, 247, 250), Padding = new Padding(8) };
@@ -363,13 +417,157 @@ public sealed class MainForm : Form
 
         BuildOverviewTab();
         BuildTweaksTab();
+        BuildMonitorTab();
+        BuildToolsTab();
         BuildStartupTab();
         BuildAppxTab();
         BuildTrayTab();
         BuildHistoryTab();
 
-        _tabs.TabPages.AddRange(new[] { _tabOverview, _tabTweaks, _tabStartup, _tabAppx, _tabTray, _tabHistory });
+        _tabs.TabPages.AddRange(new[] { _tabOverview, _tabTweaks, _tabMonitor, _tabTools, _tabStartup, _tabAppx, _tabTray, _tabHistory });
+        _tabs.SelectedIndexChanged += async (_, _) =>
+        {
+            if (_tabs.SelectedTab == _tabMonitor)
+            {
+                await PollLiveMonitorAsync(forceSlowRefresh: _lastMonitorSnapshot is null);
+            }
+        };
         root.Controls.Add(_tabs, 0, 2);
+    }
+
+    private void BuildMonitorTab()
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        _lblMonitorNote = CreateBannerLabel(Color.FromArgb(224, 242, 254), Color.FromArgb(3, 105, 161));
+        layout.Controls.Add(_lblMonitorNote, 0, 0);
+
+        var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 2, 0, 4) };
+        for (int c = 0; c < 3; c++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+        for (int r = 0; r < 2; r++) grid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+
+        string[] keys = { "cpu", "ram", "gpu", "net", "disk_io", "battery" };
+        for (int i = 0; i < keys.Length; i++)
+        {
+            var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(10, 6, 10, 6), Margin = new Padding(4) };
+            var lblT = new Label { Dock = DockStyle.Top, Height = 18, ForeColor = Color.FromArgb(100, 116, 139), Font = new Font(Font.FontFamily, 8.4f, FontStyle.Bold) };
+            var lblV = new Label { Dock = DockStyle.Top, Height = 22, ForeColor = Color.FromArgb(15, 23, 42), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true };
+            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(71, 85, 105), Font = new Font(Font.FontFamily, 8.1f), AutoEllipsis = true };
+            card.Controls.Add(lblS);
+            card.Controls.Add(lblV);
+            card.Controls.Add(lblT);
+            _monCards[keys[i]] = (lblT, lblV, lblS);
+            grid.Controls.Add(card, i % 3, i / 3);
+        }
+        layout.Controls.Add(grid, 0, 1);
+
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(2, 2, 2, 4) };
+        _btnRefreshHealth = MakeToolbarButton(Color.FromArgb(14, 116, 144));
+        _btnRefreshHealth.Click += async (_, _) => await PollLiveMonitorAsync(forceSlowRefresh: true);
+        bar.Controls.Add(_btnRefreshHealth);
+        layout.Controls.Add(bar, 0, 2);
+
+        var bottomSplit = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1 };
+        bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
+        bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
+
+        _grpDrives = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        _lvDrives = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvDrives.Columns.Add("", 110);
+        _lvDrives.Columns.Add("", 90);
+        _lvDrives.Columns.Add("", 90);
+        _lvDrives.Columns.Add("", 70);
+        _grpDrives.Controls.Add(_lvDrives);
+        bottomSplit.Controls.Add(_grpDrives, 0, 0);
+
+        _grpDiskHealth = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        _lvDiskHealth = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvDiskHealth.Columns.Add("", 175);
+        _lvDiskHealth.Columns.Add("", 58);
+        _lvDiskHealth.Columns.Add("", 76);
+        _lvDiskHealth.Columns.Add("", 60);
+        _lvDiskHealth.Columns.Add("", 82);
+        _lvDiskHealth.Columns.Add("", 78);
+        _grpDiskHealth.Controls.Add(_lvDiskHealth);
+        bottomSplit.Controls.Add(_grpDiskHealth, 1, 0);
+
+        layout.Controls.Add(bottomSplit, 0, 3);
+        _tabMonitor.Controls.Add(layout);
+    }
+
+    private void BuildToolsTab()
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        // 1. Windows Update Cache Reset
+        _grpToolsWu = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
+        var wuStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        _lblToolsWuDesc = new Label { AutoSize = true, MaximumSize = new Size(920, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
+        _btnToolsWuReset = MakeToolbarButton(Color.FromArgb(217, 119, 6));
+        _btnToolsWuReset.Click += async (_, _) => await RunMaintenanceToolAsync(
+            requireAdmin: true,
+            p => _maintenanceService.ResetWindowsUpdateCacheAsync(p));
+        wuStack.Controls.AddRange(new Control[] { _lblToolsWuDesc, _btnToolsWuReset });
+        _grpToolsWu.Controls.Add(wuStack);
+        layout.Controls.Add(_grpToolsWu, 0, 0);
+
+        // 2. One-click High-Speed DNS
+        _grpToolsDns = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
+        var dnsFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
+        _btnDnsCf = MakeToolbarButton(Color.FromArgb(234, 88, 12));
+        _btnDnsGoogle = MakeToolbarButton(Color.FromArgb(37, 99, 235));
+        _btnDnsQuad9 = MakeToolbarButton(Color.FromArgb(14, 116, 144));
+        _btnDnsDhcp = MakeToolbarButton(Color.FromArgb(22, 163, 74));
+        _btnDnsFlush = MakeToolbarButton(Color.FromArgb(71, 85, 105));
+
+        _btnDnsCf.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Cloudflare, p));
+        _btnDnsGoogle.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Google, p));
+        _btnDnsQuad9.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Quad9, p));
+        _btnDnsDhcp.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.AutomaticDhcp, p));
+        _btnDnsFlush.Click += async (_, _) => await RunMaintenanceToolAsync(false, p => _maintenanceService.FlushDnsCacheAsync(p));
+
+        dnsFlow.Controls.AddRange(new Control[] { _btnDnsCf, _btnDnsGoogle, _btnDnsQuad9, _btnDnsDhcp, _btnDnsFlush });
+        _grpToolsDns.Controls.Add(dnsFlow);
+        layout.Controls.Add(_grpToolsDns, 0, 1);
+
+        // 3. System Health Repair (DISM / SFC)
+        _grpToolsRepair = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
+        var repStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        _lblToolsRepairDesc = new Label { AutoSize = true, MaximumSize = new Size(920, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
+        var repBtns = new FlowLayoutPanel { AutoSize = true };
+        _btnRunDism = MakeToolbarButton(Color.FromArgb(14, 116, 144));
+        _btnRunSfc = MakeToolbarButton(Color.FromArgb(79, 70, 229));
+        _btnRunDism.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.RunDismRestoreHealthAsync(p));
+        _btnRunSfc.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.RunSfcScanNowAsync(p));
+        repBtns.Controls.AddRange(new Control[] { _btnRunDism, _btnRunSfc });
+        repStack.Controls.AddRange(new Control[] { _lblToolsRepairDesc, repBtns });
+        _grpToolsRepair.Controls.Add(repStack);
+        layout.Controls.Add(_grpToolsRepair, 0, 2);
+
+        // 4. Live output console
+        _grpToolsLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        _txtToolsLog = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            BackColor = Color.FromArgb(15, 23, 42),
+            ForeColor = Color.FromArgb(226, 232, 240),
+            Font = new Font("Consolas", 9f)
+        };
+        _grpToolsLog.Controls.Add(_txtToolsLog);
+        layout.Controls.Add(_grpToolsLog, 0, 3);
+
+        _tabTools.Controls.Add(layout);
     }
 
     private void BuildOverviewTab()
@@ -792,10 +990,48 @@ public sealed class MainForm : Form
 
         _tabOverview.Text = _loc.T("tab.overview");
         _tabTweaks.Text = _loc.T("tab.tweaks");
+        _tabMonitor.Text = _loc.T("tab.monitor");
+        _tabTools.Text = _loc.T("tab.tools");
         _tabStartup.Text = _loc.T("tab.startup");
         _tabAppx.Text = _loc.T("tab.appx");
         _tabTray.Text = _loc.T("tab.tray");
         _tabHistory.Text = _loc.T("tab.history");
+
+        _lblMonitorNote.Text = _loc.T("mon.note");
+        _monCards["cpu"].Title.Text = _loc.T("mon.cpu_card");
+        _monCards["ram"].Title.Text = _loc.T("mon.ram_card");
+        _monCards["gpu"].Title.Text = _loc.T("mon.gpu_card");
+        _monCards["net"].Title.Text = _loc.T("mon.net_card");
+        _monCards["disk_io"].Title.Text = _loc.T("mon.disk_io_card");
+        _monCards["battery"].Title.Text = _loc.T("mon.battery_card");
+        _btnRefreshHealth.Text = _loc.T("mon.refresh_health");
+        _grpDrives.Text = _loc.T("mon.drives_title");
+        _lvDrives.Columns[0].Text = _loc.T("mon.drive_col_name");
+        _lvDrives.Columns[1].Text = _loc.T("mon.drive_col_free");
+        _lvDrives.Columns[2].Text = _loc.T("mon.drive_col_total");
+        _lvDrives.Columns[3].Text = _loc.T("mon.drive_col_used");
+        _grpDiskHealth.Text = _loc.T("mon.health_title");
+        _lvDiskHealth.Columns[0].Text = _loc.T("mon.health_col_disk");
+        _lvDiskHealth.Columns[1].Text = _loc.T("mon.health_col_type");
+        _lvDiskHealth.Columns[2].Text = _loc.T("mon.health_col_life");
+        _lvDiskHealth.Columns[3].Text = _loc.T("mon.health_col_temp");
+        _lvDiskHealth.Columns[4].Text = _loc.T("mon.health_col_hours");
+        _lvDiskHealth.Columns[5].Text = _loc.T("mon.health_col_errors");
+
+        _grpToolsWu.Text = _loc.T("tools.wu_group");
+        _lblToolsWuDesc.Text = _loc.T("tools.wu_reset_desc");
+        _btnToolsWuReset.Text = _loc.T("tools.wu_reset_btn");
+        _grpToolsDns.Text = _loc.T("tools.dns_group");
+        _btnDnsCf.Text = _loc.T("tools.dns_cf_btn");
+        _btnDnsGoogle.Text = _loc.T("tools.dns_google_btn");
+        _btnDnsQuad9.Text = _loc.T("tools.dns_quad9_btn");
+        _btnDnsDhcp.Text = _loc.T("tools.dns_dhcp_btn");
+        _btnDnsFlush.Text = _loc.T("tools.dns_flush_btn");
+        _grpToolsRepair.Text = _loc.T("tools.repair_group");
+        _lblToolsRepairDesc.Text = _loc.T("tools.repair_desc");
+        _btnRunDism.Text = _loc.T("tools.dism_btn");
+        _btnRunSfc.Text = _loc.T("tools.sfc_btn");
+        _grpToolsLog.Text = _loc.T("tools.log_title");
 
         _hwCards["os"].Title.Text = _loc.T("hw.os");
         _hwCards["cpu"].Title.Text = _loc.T("hw.cpu");
@@ -1324,6 +1560,156 @@ public sealed class MainForm : Form
         await _engine.RevertBatchAsync(rec.BatchId, progress);
         LoadHistoryList();
         await RefreshHardwareAsync(applyRecommendedMode: false);
+    }
+
+    private async Task PollLiveMonitorAsync(bool forceSlowRefresh)
+    {
+        if (_isMonitorPolling || IsDisposed) return;
+        _isMonitorPolling = true;
+        try
+        {
+            var snap = await _liveMonitor.CaptureSnapshotAsync(forceSlowRefresh);
+            if (IsDisposed) return;
+            _lastMonitorSnapshot = snap;
+            RenderLiveMonitorSnapshot(snap);
+        }
+        catch
+        {
+            // Keep UI responsive on transient WMI/counter read errors.
+        }
+        finally
+        {
+            _isMonitorPolling = false;
+        }
+    }
+
+    private void RenderLiveMonitorSnapshot(LiveSystemSnapshot snap)
+    {
+        if (IsDisposed) return;
+
+        string na = _loc.T("mon.na_sensor");
+        _monCards["cpu"].Value.Text = $"{snap.CpuUsagePercent}%";
+        string clk = snap.CpuClockGhz.HasValue ? $"{snap.CpuClockGhz.Value:F2} GHz" : "—";
+        string cTemp = snap.CpuTemperatureC.HasValue ? $"{snap.CpuTemperatureC.Value} °C" : na;
+        _monCards["cpu"].Sub.Text = _loc.T("mon.clock_temp_fmt", clk, cTemp);
+
+        _monCards["ram"].Value.Text = _loc.T("hw.ram_fmt", snap.Ram.TotalGb, snap.Ram.UsedPercent);
+        _monCards["ram"].Sub.Text = $"{snap.Ram.AvailableGb:F1} GB free / {snap.Ram.TotalGb:F1} GB";
+
+        string gpuPct = snap.Gpu.UsagePercent.HasValue ? $"{snap.Gpu.UsagePercent.Value}%" : "—";
+        _monCards["gpu"].Value.Text = string.IsNullOrWhiteSpace(snap.Gpu.Name) ? gpuPct : $"{gpuPct} — {snap.Gpu.Name}";
+        string vram = snap.Gpu.VramUsedMb.HasValue
+            ? (snap.Gpu.VramTotalMb.HasValue ? $"{snap.Gpu.VramUsedMb.Value:F0}/{snap.Gpu.VramTotalMb.Value:F0} MB" : $"{snap.Gpu.VramUsedMb.Value:F0} MB")
+            : "—";
+        string gTemp = snap.Gpu.TemperatureC.HasValue ? $"{snap.Gpu.TemperatureC.Value} °C" : na;
+        string extraGpu = snap.Gpu.PowerWatts.HasValue ? $" ({snap.Gpu.PowerWatts.Value:F0}W)" : "";
+        _monCards["gpu"].Sub.Text = _loc.T("mon.gpu_sub_fmt", vram, gTemp) + extraGpu;
+
+        _monCards["net"].Value.Text = _loc.T("mon.net_val_fmt", FormatNetSpeed(snap.NetDownloadKbPerSec), FormatNetSpeed(snap.NetUploadKbPerSec));
+        _monCards["net"].Sub.Text = snap.TimestampUtc.ToLocalTime().ToString("HH:mm:ss");
+
+        _monCards["disk_io"].Value.Text = _loc.T("mon.disk_io_fmt", snap.DiskReadMbPerSec, snap.DiskWriteMbPerSec);
+        _monCards["disk_io"].Sub.Text = $"{snap.Drives.Count} drives";
+
+        if (snap.Battery.HasBattery)
+        {
+            string acText = snap.Battery.IsOnAcPower ? _loc.T("hw.ac_power") : _loc.T("hw.battery_power");
+            _monCards["battery"].Value.Text = _loc.T("mon.bat_val_fmt", snap.Battery.ChargePercent, acText);
+            _monCards["battery"].Sub.Text = snap.Battery.HealthPercent.HasValue
+                ? _loc.T("mon.bat_health_fmt", snap.Battery.HealthPercent.Value, snap.Battery.FullChargedCapacityMwh ?? 0, snap.Battery.DesignCapacityMwh ?? 0)
+                : na;
+        }
+        else
+        {
+            _monCards["battery"].Value.Text = _loc.T("mon.no_battery");
+            _monCards["battery"].Sub.Text = _loc.T("hw.ac_power");
+        }
+
+        _lvDrives.BeginUpdate();
+        _lvDrives.Items.Clear();
+        foreach (var d in snap.Drives)
+        {
+            string label = string.IsNullOrWhiteSpace(d.Label) ? d.Name : $"{d.Name} ({d.Label})";
+            var item = new ListViewItem(label);
+            item.SubItems.Add($"{d.FreeGb:F1} GB");
+            item.SubItems.Add($"{d.TotalGb:F1} GB");
+            item.SubItems.Add($"{d.UsedPercent}%");
+            _lvDrives.Items.Add(item);
+        }
+        _lvDrives.EndUpdate();
+
+        _lvDiskHealth.BeginUpdate();
+        _lvDiskHealth.Items.Clear();
+        foreach (var h in snap.DiskHealth)
+        {
+            var item = new ListViewItem(h.Model);
+            item.SubItems.Add(h.MediaType.ToString());
+            item.SubItems.Add(h.RemainingLifePercent.HasValue ? $"{h.RemainingLifePercent.Value}%" : "—");
+            item.SubItems.Add(h.TemperatureC.HasValue ? $"{h.TemperatureC.Value} °C" : "—");
+            item.SubItems.Add(h.PowerOnHours.HasValue ? $"{h.PowerOnHours.Value} h" : "—");
+            string err = (h.ReadErrors.HasValue || h.WriteErrors.HasValue) ? $"{h.ReadErrors ?? 0}/{h.WriteErrors ?? 0}" : "—";
+            item.SubItems.Add(err);
+            _lvDiskHealth.Items.Add(item);
+        }
+        _lvDiskHealth.EndUpdate();
+    }
+
+    private static string FormatNetSpeed(double kbPerSec) =>
+        kbPerSec >= 1024.0 ? $"{kbPerSec / 1024.0:F2} MB/s" : $"{kbPerSec:F0} KB/s";
+
+    private async Task RunMaintenanceToolAsync(
+        bool requireAdmin,
+        Func<IProgress<string>, Task<(bool Succeeded, string Summary)>> action)
+    {
+        if (_isToolRunning) return;
+        if (requireAdmin && !_isAdmin)
+        {
+            MessageBox.Show(this, _loc.T("tools.admin_required"), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _isToolRunning = true;
+        SetToolsButtonsEnabled(false);
+        AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {_loc.T("tools.running")}");
+
+        var progress = new Progress<string>(line => AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {line}"));
+        try
+        {
+            var (ok, summary) = await action(progress);
+            AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {(ok ? "✓" : "✗")} {summary}");
+        }
+        catch (Exception ex)
+        {
+            AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] ✗ {ex.Message}");
+        }
+        finally
+        {
+            _isToolRunning = false;
+            SetToolsButtonsEnabled(true);
+        }
+    }
+
+    private void SetToolsButtonsEnabled(bool enabled)
+    {
+        _btnToolsWuReset.Enabled = enabled;
+        _btnDnsCf.Enabled = enabled;
+        _btnDnsGoogle.Enabled = enabled;
+        _btnDnsQuad9.Enabled = enabled;
+        _btnDnsDhcp.Enabled = enabled;
+        _btnDnsFlush.Enabled = enabled;
+        _btnRunDism.Enabled = enabled;
+        _btnRunSfc.Enabled = enabled;
+    }
+
+    private void AppendToolsLog(string line)
+    {
+        if (IsDisposed) return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(() => AppendToolsLog(line));
+            return;
+        }
+        _txtToolsLog.AppendText(line + Environment.NewLine);
     }
 
     private void SaveOverviewSettings()
