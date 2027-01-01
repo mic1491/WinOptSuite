@@ -2,6 +2,12 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.4.0] - 2027-01-01
+### Added
+- **In-App GitHub Auto-Updater**: Check `github.com/mic1491/WinOptSuite` Releases directly from the top header button (`檢查更新` / `Check Updates`) or the system-tray right-click menu (`檢查 GitHub 更新`).
+- **Silent Startup Update Check**: Quietly checks for newer releases on startup (offline-safe, zero popups) and highlights the header button in green (`有新版 vX.Y.Z！`) when a newer version is available.
+- **Automatic Variant Matching & SHA-256 Verification**: Automatically selects `WinOptSuite-win-x64-standalone.exe` or `WinOptSuite-win-x64-light.exe` to match the currently running binary, verifies HTTPS GitHub hosts, validates the downloaded file's **SHA-256** hash against `SHA256SUMS.txt`, and performs a zero-black-window silent self-replace & relaunch.
+
 ## [v1.3.1] - 2027-01-01
 ### Added
 - Custom multi-resolution Windows application icon (`app.ico`) embedded in `WinOptSuite.exe` and main window.

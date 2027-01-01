@@ -27,6 +27,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly IAutostartTaskService _autostartTask;
     private readonly ILiveMonitorService _liveMonitor;
     private readonly IMaintenanceService _maintenanceService;
+    private readonly IAppUpdateService _appUpdateService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _initialDryRun;
@@ -41,6 +42,7 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _cleanItem;
     private readonly ToolStripMenuItem _thresholdToggleItem;
     private readonly ToolStripMenuItem _scheduledToggleItem;
+    private readonly ToolStripMenuItem _checkUpdateItem;
     private readonly ToolStripMenuItem _exitItem;
     private readonly System.Windows.Forms.Timer _pollTimer;
     private readonly CancellationTokenSource _pipeCts = new();
@@ -72,6 +74,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         IAutostartTaskService autostartTask,
         ILiveMonitorService liveMonitor,
         IMaintenanceService maintenanceService,
+        IAppUpdateService appUpdateService,
         ILocalizationService localization,
         AppSettings settings,
         bool startHiddenInTray,
@@ -91,6 +94,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _autostartTask = autostartTask;
         _liveMonitor = liveMonitor;
         _maintenanceService = maintenanceService;
+        _appUpdateService = appUpdateService;
         _loc = localization;
         _settings = settings;
         _initialDryRun = initialDryRun;
@@ -102,6 +106,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _cleanItem = new ToolStripMenuItem();
         _thresholdToggleItem = new ToolStripMenuItem { CheckOnClick = false };
         _scheduledToggleItem = new ToolStripMenuItem { CheckOnClick = false };
+        _checkUpdateItem = new ToolStripMenuItem();
         _exitItem = new ToolStripMenuItem();
 
         _openItem.Click += (_, _) => ShowMainWindow();
@@ -124,6 +129,14 @@ public sealed class TrayApplicationContext : ApplicationContext
             UpdateLocalizedMenuText();
             _mainForm?.SyncSettingsFromTray();
         };
+        _checkUpdateItem.Click += async (_, _) =>
+        {
+            ShowMainWindow();
+            if (_mainForm is not null && !_mainForm.IsDisposed)
+            {
+                await _mainForm.CheckForUpdatesInteractiveAsync();
+            }
+        };
         _exitItem.Click += (_, _) => ExitCompletely();
 
         _menu = new ContextMenuStrip();
@@ -138,6 +151,7 @@ public sealed class TrayApplicationContext : ApplicationContext
             _thresholdToggleItem,
             _scheduledToggleItem,
             new ToolStripSeparator(),
+            _checkUpdateItem,
             _exitItem
         });
 
@@ -266,6 +280,7 @@ public sealed class TrayApplicationContext : ApplicationContext
                 _autostartTask,
                 _liveMonitor,
                 _maintenanceService,
+                _appUpdateService,
                 _loc,
                 _settings,
                 _initialDryRun);
@@ -379,6 +394,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _thresholdToggleItem.Checked = _settings.Tray.EnableThresholdAutoClean;
         _scheduledToggleItem.Text = _loc.T("tray.menu_toggle_scheduled", _settings.Tray.ScheduledIntervalMinutes);
         _scheduledToggleItem.Checked = _settings.Tray.EnableScheduledClean;
+        _checkUpdateItem.Text = _loc.T("tray.menu_check_update");
         _exitItem.Text = _loc.T("tray.menu_exit");
     }
 

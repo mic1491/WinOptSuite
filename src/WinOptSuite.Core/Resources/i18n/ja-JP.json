@@ -376,5 +376,16 @@
   "tools.sfc_btn": "SFC /scannow を実行",
   "tools.log_title": "ツール実行ログ",
   "tools.running": "実行中...",
-  "tools.admin_required": "この保守ツールには管理者権限が必要です。右上の「管理者として再起動」を押してください。"
+  "tools.admin_required": "この保守ツールには管理者権限が必要です。右上の「管理者として再起動」を押してください。",
+
+  "update.check_btn": "更新を確認",
+  "update.new_badge_btn": "新版 {0} あり!",
+  "update.checking": "確認中...",
+  "update.downloading_btn": "更新中 {0}%",
+  "update.up_to_date": "最新バージョンです（{0}）。",
+  "update.available_prompt": "新しいバージョンが見つかりました：{0}（現在：{1}）\n対象ファイル：{2}（約 {3:F1} MB）\nSHA-256 検証後に自動置換して再起動します。\n\n今すぐ更新しますか？",
+  "update.check_failed": "更新の確認に失敗しました：{0}",
+  "update.apply_failed": "更新に失敗しました：{0}",
+  "update.restarting": "SHA-256 検証完了。ファイルを置き換えて自動再起動します...",
+  "tray.menu_check_update": "GitHub で更新を確認"
 }

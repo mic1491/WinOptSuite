@@ -24,6 +24,7 @@ public sealed class MainForm : Form
     private readonly IAutostartTaskService _autostartTask;
     private readonly ILiveMonitorService _liveMonitor;
     private readonly IMaintenanceService _maintenanceService;
+    private readonly IAppUpdateService _appUpdateService;
     private readonly ILocalizationService _loc;
     private readonly AppSettings _settings;
     private readonly bool _isAdmin;
@@ -37,12 +38,14 @@ public sealed class MainForm : Form
     private IReadOnlyList<InstalledAppxItem> _appxItems = Array.Empty<InstalledAppxItem>();
     private List<TweakChangeRecord> _historyRecords = new();
     private LiveSystemSnapshot? _lastMonitorSnapshot;
+    private UpdateCheckResult? _latestAvailableUpdate;
 
     private readonly System.Windows.Forms.Timer _monitorTimer = new() { Interval = 2000 };
     private bool _suppressUiEvents;
     private bool _isBusy;
     private bool _isMonitorPolling;
     private bool _isToolRunning;
+    private bool _isUpdating;
 
     // Header
     private Label _lblTitle = null!;
@@ -50,6 +53,7 @@ public sealed class MainForm : Form
     private Label _lblAdminBadge = null!;
     private Button _btnRelaunchAdmin = null!;
     private Button _btnRefreshHw = null!;
+    private Button _btnCheckUpdate = null!;
     private Label _lblLang = null!;
     private ComboBox _cmbLang = null!;
     private Label _lblRecommendBanner = null!;
@@ -173,6 +177,7 @@ public sealed class MainForm : Form
         IAutostartTaskService autostartTask,
         ILiveMonitorService liveMonitor,
         IMaintenanceService maintenanceService,
+        IAppUpdateService appUpdateService,
         ILocalizationService localization,
         AppSettings settings,
         bool initialDryRun)
@@ -187,6 +192,7 @@ public sealed class MainForm : Form
         _autostartTask = autostartTask;
         _liveMonitor = liveMonitor;
         _maintenanceService = maintenanceService;
+        _appUpdateService = appUpdateService;
         _loc = localization;
         _settings = settings;
         _isAdmin = ElevationHelper.IsAdministrator();
@@ -235,6 +241,7 @@ public sealed class MainForm : Form
             await RefreshHardwareAsync(applyRecommendedMode: true);
             await RefreshStartupAsync();
             await SyncAutostartCheckboxAsync();
+            _ = CheckForUpdatesQuietAsync();
         };
     }
 
@@ -397,6 +404,10 @@ public sealed class MainForm : Form
         };
 
         _lblLang = new Label { AutoSize = true, ForeColor = Color.White, TextAlign = ContentAlignment.MiddleCenter, Margin = new Padding(6, 10, 2, 4) };
+        _btnCheckUpdate = new Button { AutoSize = true, BackColor = Color.FromArgb(46, 86, 138), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(4, 5, 4, 4) };
+        _btnCheckUpdate.FlatAppearance.BorderSize = 0;
+        _btnCheckUpdate.Click += async (_, _) => await CheckForUpdatesInteractiveAsync();
+
         _btnRefreshHw = new Button { AutoSize = true, BackColor = Color.FromArgb(46, 86, 138), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Padding = new Padding(8, 3, 8, 3), Margin = new Padding(4, 5, 4, 4) };
         _btnRefreshHw.FlatAppearance.BorderSize = 0;
         _btnRefreshHw.Click += async (_, _) => await RefreshHardwareAsync(applyRecommendedMode: false);
@@ -422,6 +433,7 @@ public sealed class MainForm : Form
 
         rightControls.Controls.Add(_cmbLang);
         rightControls.Controls.Add(_lblLang);
+        rightControls.Controls.Add(_btnCheckUpdate);
         rightControls.Controls.Add(_btnRefreshHw);
         rightControls.Controls.Add(_btnRelaunchAdmin);
         rightControls.Controls.Add(_lblAdminBadge);
@@ -1021,6 +1033,9 @@ public sealed class MainForm : Form
         _lblAdminBadge.Text = _isAdmin ? _loc.T("app.admin_yes") : _loc.T("app.admin_no");
         _btnRelaunchAdmin.Text = _loc.T("app.relaunch_admin");
         _btnRefreshHw.Text = _loc.T("app.refresh_hw");
+        _btnCheckUpdate.Text = _latestAvailableUpdate is { UpdateAvailable: true }
+            ? _loc.T("update.new_badge_btn", _latestAvailableUpdate.LatestVersion)
+            : _loc.T("update.check_btn");
         _lblLang.Text = _loc.T("app.language");
         _lblAdminWarnBanner.Text = _loc.T("overview.need_admin_warn");
 
@@ -1799,6 +1814,125 @@ public sealed class MainForm : Form
         };
         btn.FlatAppearance.BorderSize = 0;
         return btn;
+    }
+
+    private static bool IsRunningStandaloneBinary()
+    {
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
+            {
+                return new FileInfo(exe).Length > 20L * 1024 * 1024;
+            }
+        }
+        catch
+        {
+            // Fall back to standalone asset if file size cannot be read.
+        }
+        return true;
+    }
+
+    private async Task CheckForUpdatesQuietAsync()
+    {
+        try
+        {
+            var result = await _appUpdateService.CheckForUpdateAsync(GetVersionTag(), IsRunningStandaloneBinary());
+            if (IsDisposed || !result.Succeeded || !result.UpdateAvailable) return;
+
+            _latestAvailableUpdate = result;
+            _btnCheckUpdate.BackColor = Color.FromArgb(16, 137, 62);
+            _btnCheckUpdate.Text = _loc.T("update.new_badge_btn", result.LatestVersion);
+        }
+        catch
+        {
+            // Silent startup check should never interrupt the user when offline.
+        }
+    }
+
+    public async Task CheckForUpdatesInteractiveAsync()
+    {
+        if (_isUpdating || IsDisposed) return;
+
+        _isUpdating = true;
+        _btnCheckUpdate.Enabled = false;
+        _btnCheckUpdate.Text = _loc.T("update.checking");
+
+        try
+        {
+            var result = await _appUpdateService.CheckForUpdateAsync(GetVersionTag(), IsRunningStandaloneBinary());
+            if (IsDisposed) return;
+
+            if (!result.Succeeded)
+            {
+                MessageBox.Show(this, _loc.T("update.check_failed", result.ErrorMessage), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!result.UpdateAvailable || result.TargetAsset is null)
+            {
+                _latestAvailableUpdate = null;
+                _btnCheckUpdate.BackColor = Color.FromArgb(51, 65, 85);
+                MessageBox.Show(this, _loc.T("update.up_to_date", GetVersionTag()), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            _latestAvailableUpdate = result;
+            _btnCheckUpdate.BackColor = Color.FromArgb(16, 137, 62);
+
+            double sizeMb = result.TargetAsset.SizeBytes / (1024.0 * 1024.0);
+            var confirm = MessageBox.Show(
+                this,
+                _loc.T("update.available_prompt", result.LatestVersion, GetVersionTag(), result.TargetAsset.Name, sizeMb),
+                _loc.T("app.title"),
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Information);
+
+            if (confirm != DialogResult.Yes) return;
+
+            string? targetExe = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(targetExe))
+            {
+                MessageBox.Show(this, _loc.T("update.apply_failed", "ProcessPath unavailable"), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            int lastLoggedPct = -10;
+            var progress = new Progress<UpdateDownloadProgress>(p =>
+            {
+                if (IsDisposed) return;
+                _btnCheckUpdate.Text = _loc.T("update.downloading_btn", p.Percent);
+                if (p.Percent >= lastLoggedPct + 20 || p.Percent == 100)
+                {
+                    lastLoggedPct = p.Percent;
+                    AppendLog($"[{DateTime.Now:HH:mm:ss}] [Update] {p.Stage}: {p.Percent}% ({p.DownloadedMb:F1}/{p.TotalMb:F1} MB)");
+                }
+            });
+
+            var (ok, message) = await _appUpdateService.DownloadVerifyAndStageUpdateAsync(result, targetExe, progress);
+            if (IsDisposed) return;
+
+            if (!ok)
+            {
+                AppendLog($"[{DateTime.Now:HH:mm:ss}] [Update] ✗ {message}");
+                MessageBox.Show(this, _loc.T("update.apply_failed", message), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            AppendLog($"[{DateTime.Now:HH:mm:ss}] [Update] ✓ {_loc.T("update.restarting")}");
+            _trayContext.ExitCompletely();
+        }
+        finally
+        {
+            _isUpdating = false;
+            if (!IsDisposed)
+            {
+                _btnCheckUpdate.Enabled = true;
+                _btnCheckUpdate.Text = _latestAvailableUpdate is { UpdateAvailable: true }
+                    ? _loc.T("update.new_badge_btn", _latestAvailableUpdate.LatestVersion)
+                    : _loc.T("update.check_btn");
+            }
+        }
     }
 
     private sealed record LangOption(string Code, string Label)

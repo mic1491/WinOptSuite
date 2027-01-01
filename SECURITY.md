@@ -10,7 +10,8 @@
    - Safe for Windows Defender and anti-cheat systems (e.g., Vanguard, EAC, BattlEye).
 
 2. **Zero Telemetry & Offline-First（零雲端遙測）**
-   - WinOptSuite never sends telemetry, hardware data, or analytics to any external server.
+   - WinOptSuite never sends telemetry, personal data, or hardware data to any external server.
+   - The built-in GitHub updater only performs read-only HTTPS GET requests to `api.github.com/repos/mic1491/WinOptSuite/releases/latest` (and downloads verified release assets exclusively from `github.com` / `*.githubusercontent.com` after checking `SHA256SUMS.txt`). All core features work 100% offline.
 
 3. **Full Reversibility & Guardrails（完整備份與硬體保護）**
    - Every reversible Registry, Service, and Power change is snapshotted to `%LOCALAPPDATA%\WinOptSuite\backup_history.json` before execution and can be reverted individually or by batch.

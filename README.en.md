@@ -39,6 +39,8 @@ Grab the latest binaries from **[GitHub Releases](https://github.com/mic1491/Win
   - One-click Windows Update cache reset, high-speed DNS switcher (Cloudflare / Google / Quad9 / DHCP + flush), silent streaming `DISM /RestoreHealth` and `SFC /scannow`.
 - **Full Backup & Per-Item / Batch Revert**:
   - Creates a Windows System Restore Point and snapshots original values to `%LOCALAPPDATA%\WinOptSuite\backup_history.json` before every change.
+- **In-App GitHub Auto-Updater**:
+  - Quietly checks GitHub Releases on startup (or manually via header button / tray menu), auto-matches your standalone or light `.exe` variant, verifies **SHA-256** against `SHA256SUMS.txt`, and silently self-replaces and relaunches with zero console window.
 
 ---
 

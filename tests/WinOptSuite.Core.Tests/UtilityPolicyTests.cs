@@ -68,4 +68,71 @@ public sealed class UtilityPolicyTests
     {
         Assert.Equal(expected, CpuUsageCalculator.ComputeUsagePercent(pIdle, pKernel, pUser, cIdle, cKernel, cUser));
     }
+
+    [Theory]
+    [InlineData("v1.3.1", "v1.4.0", true)]
+    [InlineData("1.3.1", "v1.4.0", true)]
+    [InlineData("v1.4.0", "v1.4.0", false)]
+    [InlineData("v1.5.0", "v1.4.0", false)]
+    [InlineData("v1.4.0-rc1", "v1.4.1", true)]
+    [InlineData("invalid", "v1.4.0", false)]
+    public void UpdateManifestParser_ComparesVersionsAccurately(string current, string latest, bool expectedNewer)
+    {
+        Assert.Equal(expectedNewer, UpdateManifestParser.IsNewerVersion(current, latest));
+    }
+
+    [Fact]
+    public void UpdateManifestParser_SelectsMatchingAssetAndChecksum()
+    {
+        const string sampleJson = """
+        {
+          "tag_name": "v1.4.0",
+          "html_url": "https://github.com/mic1491/WinOptSuite/releases/tag/v1.4.0",
+          "body": "Auto-update release",
+          "assets": [
+            {
+              "name": "WinOptSuite-win-x64-standalone.exe",
+              "size": 162000000,
+              "browser_download_url": "https://github.com/mic1491/WinOptSuite/releases/download/v1.4.0/WinOptSuite-win-x64-standalone.exe"
+            },
+            {
+              "name": "WinOptSuite-win-x64-light.exe",
+              "size": 990000,
+              "browser_download_url": "https://github.com/mic1491/WinOptSuite/releases/download/v1.4.0/WinOptSuite-win-x64-light.exe"
+            },
+            {
+              "name": "SHA256SUMS.txt",
+              "size": 256,
+              "browser_download_url": "https://github.com/mic1491/WinOptSuite/releases/download/v1.4.0/SHA256SUMS.txt"
+            }
+          ]
+        }
+        """;
+
+        var standaloneRes = UpdateManifestParser.ParseGitHubReleaseJson(sampleJson, "v1.3.1", preferStandaloneAsset: true);
+        Assert.True(standaloneRes.Succeeded);
+        Assert.True(standaloneRes.UpdateAvailable);
+        Assert.Equal("v1.4.0", standaloneRes.LatestVersion);
+        Assert.Equal(UpdateManifestParser.StandaloneAssetName, standaloneRes.TargetAsset?.Name);
+        Assert.Equal(UpdateManifestParser.ChecksumAssetName, standaloneRes.ChecksumAsset?.Name);
+
+        var lightRes = UpdateManifestParser.ParseGitHubReleaseJson(sampleJson, "v1.3.1", preferStandaloneAsset: false);
+        Assert.True(lightRes.UpdateAvailable);
+        Assert.Equal(UpdateManifestParser.LightAssetName, lightRes.TargetAsset?.Name);
+
+        var sameRes = UpdateManifestParser.ParseGitHubReleaseJson(sampleJson, "v1.4.0", preferStandaloneAsset: true);
+        Assert.False(sameRes.UpdateAvailable);
+    }
+
+    [Fact]
+    public void UpdateManifestParser_ParsesSha256SumsFile()
+    {
+        string hashA = new string('a', 64);
+        string hashB = new string('B', 64);
+        string sums = $"{hashA}  WinOptSuite-win-x64-standalone.exe\n{hashB} *WinOptSuite-win-x64-light.exe\n";
+
+        Assert.Equal(hashA, UpdateManifestParser.ParseExpectedSha256(sums, "WinOptSuite-win-x64-standalone.exe"));
+        Assert.Equal(hashB.ToLowerInvariant(), UpdateManifestParser.ParseExpectedSha256(sums, "WinOptSuite-win-x64-light.exe"));
+        Assert.Null(UpdateManifestParser.ParseExpectedSha256(sums, "other.exe"));
+    }
 }

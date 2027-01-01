@@ -376,5 +376,16 @@
   "tools.sfc_btn": "Run SFC /scannow",
   "tools.log_title": "Tool Output",
   "tools.running": "Running, please wait...",
-  "tools.admin_required": "This maintenance tool requires Administrator privileges. Click 'Restart as Admin' at the top right."
+  "tools.admin_required": "This maintenance tool requires Administrator privileges. Click 'Restart as Admin' at the top right.",
+
+  "update.check_btn": "Check Updates",
+  "update.new_badge_btn": "Update {0}!",
+  "update.checking": "Checking...",
+  "update.downloading_btn": "Updating {0}%",
+  "update.up_to_date": "You are already on the latest version ({0}).",
+  "update.available_prompt": "New version available: {0} (Current: {1})\nPackage: {2} (~{3:F1} MB)\nSHA-256 checksum will be verified before replacing and restarting.\n\nUpdate now?",
+  "update.check_failed": "Update check failed: {0}",
+  "update.apply_failed": "Update failed: {0}",
+  "update.restarting": "SHA-256 verified. Replacing executable and restarting automatically...",
+  "tray.menu_check_update": "Check for Updates (GitHub)"
 }

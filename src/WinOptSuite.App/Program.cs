@@ -52,6 +52,7 @@ internal static class Program
         var autostartTask = new WindowsAutostartTaskService();
         using var liveMonitor = new WindowsLiveMonitorService(hardwareDetector);
         var maintenanceService = new WindowsMaintenanceService();
+        var appUpdateService = new WindowsAppUpdateService();
 
         using var context = new TrayApplicationContext(
             hardwareDetector,
@@ -68,6 +69,7 @@ internal static class Program
             autostartTask,
             liveMonitor,
             maintenanceService,
+            appUpdateService,
             localization,
             settings,
             startHiddenInTray,

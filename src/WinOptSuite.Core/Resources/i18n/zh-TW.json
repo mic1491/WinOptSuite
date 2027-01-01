@@ -376,5 +376,16 @@
   "tools.sfc_btn": "執行 SFC /scannow",
   "tools.log_title": "工具執行輸出",
   "tools.running": "執行中，請稍候...",
-  "tools.admin_required": "此維護工具需要系統管理員權限，請先點右上角「以系統管理員重啟」。"
+  "tools.admin_required": "此維護工具需要系統管理員權限，請先點右上角「以系統管理員重啟」。",
+
+  "update.check_btn": "檢查更新",
+  "update.new_badge_btn": "有新版 {0}！",
+  "update.checking": "檢查中...",
+  "update.downloading_btn": "更新下載 {0}%",
+  "update.up_to_date": "目前已是最新版本（{0}）。",
+  "update.available_prompt": "發現新版本：{0}（目前：{1}）\n將下載：{2}（約 {3:F1} MB）\n下載後會自動驗證 SHA-256 並替換重啟。\n\n是否立即更新？",
+  "update.check_failed": "檢查更新失敗：{0}",
+  "update.apply_failed": "更新失敗：{0}",
+  "update.restarting": "已驗證 SHA-256 並準備替換檔案，程式即將自動重新啟動...",
+  "tray.menu_check_update": "檢查 GitHub 更新"
 }

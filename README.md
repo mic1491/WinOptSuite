@@ -59,7 +59,11 @@ Windows 10 / 11 原生 C#（.NET 8 WinForms）硬體感知系統優化、純淨�
    - 嚴格保護核心系統 App 的 AppX 勾選清理（移除後可從 Microsoft Store 裝回）。
    - 一鍵重置 Windows Update 下載快取、一鍵切換高速 DNS（Cloudflare / Google / Quad9 / DHCP）＋ 清除快取、一鍵背景執行 `DISM` 與 `SFC /scannow`。
 
-7. **完整備份與單項／整批復原**
+7. **程式內一鍵檢查與自動更新（GitHub Releases）**
+   - 啟動時靜默檢查是否有新版本（離線不跳錯），有更新時右上角按鈕自動亮綠提示「`有新版 vX.Y.Z！`」，也可從右下角系統匣右鍵隨時點選「`檢查 GitHub 更新`」。
+   - 自動配對對應的獨立版或輕量版 `.exe`，下載完成自動比對 `SHA256SUMS.txt` 校驗碼，驗證無誤後無黑窗自動替換並重啟。
+
+8. **完整備份與單項／整批復原**
    - 每次修改前自動快照至 `%LOCALAPPDATA%\WinOptSuite\backup_history.json`，隨時可單項復原、整批復原或開啟 Windows 系統還原（`rstrui.exe`）。
 
 ---
