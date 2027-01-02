@@ -2,6 +2,11 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v3.1.1] - 2027-01-02 — Health Bar Tofu-Box Fix & Vector Status Indicator
+### Fixed
+- **Eliminated `□□` Tofu Squares on the Health Score Bar**: Replaced the non-BMP UTF-16 surrogate emoji (`🩺`, U+1FA7A — rendered by WinForms GDI+ as two missing-glyph squares on Windows) with a crisp, font-independent anti-aliased glowing status indicator (`IosStatusDot`) that dynamically matches the health score color (Green / Blue / Orange / Red).
+- **Preventive Font Compatibility Cleanup**: Replaced `⏹` (U+23F9) with `■` (U+25A0) and `✨` (U+2728) with `★` (U+2605) across all 3 locales (`zh-TW`, `en-US`, `ja-JP`) and added an automated regression test (`AllLocales_ContainNoNonBmpSurrogateEmojis`) to ensure zero non-BMP surrogate emojis can ever re-enter WinForms UI strings.
+
 ## [v3.1.0] - 2027-01-02 — Flagship Liquid Glass Aesthetics & Practicality Suite
 ### Changed / UI Aesthetics Overhaul
 - **Zero Legacy `GroupBox` Across All 9 Pages**: Replaced every WinForms `GroupBox` across Overview, Live Monitor, Maintenance Tools, IT Clinic, Startup, AppX, and History with custom rounded Liquid Glass `IosSectionCard` containers.

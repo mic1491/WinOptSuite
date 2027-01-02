@@ -435,6 +435,56 @@ public sealed class IosProgressBar : Control
 }
 
 /// <summary>
+/// Crisp GDI+ anti-aliased glowing status dot (zero font/emoji dependency, never renders tofu boxes).
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class IosStatusDot : Control
+{
+    private Color _dotColor = Color.FromArgb(52, 199, 89);
+    private bool _isDark;
+
+    public Color DotColor
+    {
+        get => _dotColor;
+        set { _dotColor = value; Invalidate(); }
+    }
+
+    public bool IsDark
+    {
+        get => _isDark;
+        set { _isDark = value; Invalidate(); }
+    }
+
+    public IosStatusDot()
+    {
+        DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Size = new Size(18, 18);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        GlassSidebarPanel.PaintParentBackdrop(this, g, _isDark);
+
+        int cx = Width / 2;
+        int cy = Height / 2;
+        int haloR = 7;
+        int dotR = 4;
+
+        using (var halo = new SolidBrush(Color.FromArgb(_isDark ? 68 : 48, _dotColor.R, _dotColor.G, _dotColor.B)))
+        {
+            g.FillEllipse(halo, cx - haloR, cy - haloR, haloR * 2, haloR * 2);
+        }
+        using (var core = new SolidBrush(_dotColor))
+        {
+            g.FillEllipse(core, cx - dotR, cy - dotR, dotR * 2, dotR * 2);
+        }
+    }
+}
+
+/// <summary>
 /// True iOS pill toggle switch with label text (drop-in replacement for legacy CheckBox).
 /// </summary>
 [SupportedOSPlatform("windows")]

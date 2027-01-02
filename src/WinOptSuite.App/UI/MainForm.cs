@@ -90,6 +90,7 @@ public sealed class MainForm : Form
 
     // Overview health score strip + hardware cards
     private IosCardPanel _healthCard = null!;
+    private IosStatusDot _healthDot = null!;
     private Label _lblHealthScore = null!;
     private IosProgressBar _pbHealthScore = null!;
     private IosButton _btnHealthDetails = null!;
@@ -1044,14 +1045,23 @@ public sealed class MainForm : Form
         var healthRow = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            ColumnCount = 3,
+            ColumnCount = 4,
             RowCount = 1,
             BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
+        healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 24));
         healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _healthDot = new IosStatusDot
+        {
+            Dock = DockStyle.Fill,
+            IsDark = _settings.DarkMode,
+            DotColor = IosPalette.Green(_settings.DarkMode),
+            Margin = new Padding(0, 0, 4, 0)
+        };
 
         _lblHealthScore = new Label
         {
@@ -1082,9 +1092,10 @@ public sealed class MainForm : Form
         _btnHealthDetails.Margin = new Padding(0, 2, 0, 2);
         _btnHealthDetails.Click += (_, _) => ShowHealthAssessmentDialog();
 
-        healthRow.Controls.Add(_lblHealthScore, 0, 0);
-        healthRow.Controls.Add(healthPbWrap, 1, 0);
-        healthRow.Controls.Add(_btnHealthDetails, 2, 0);
+        healthRow.Controls.Add(_healthDot, 0, 0);
+        healthRow.Controls.Add(_lblHealthScore, 1, 0);
+        healthRow.Controls.Add(healthPbWrap, 2, 0);
+        healthRow.Controls.Add(_btnHealthDetails, 3, 0);
         _healthCard.Controls.Add(healthRow);
         _overviewLayout.Controls.Add(_healthCard, 0, 0);
 
@@ -2148,15 +2159,18 @@ public sealed class MainForm : Form
             ? _loc.T("health.bar_perfect", _healthAssessment.Score, grade)
             : _loc.T("health.bar_issues", _healthAssessment.Score, grade, issues);
 
-        _pbHealthScore.Value = _healthAssessment.Score;
-        _pbHealthScore.AccentColor = _healthAssessment.Score >= 85
+        Color accent = _healthAssessment.Score >= 85
             ? IosPalette.Green(_settings.DarkMode)
             : _healthAssessment.Score >= 65
                 ? IosPalette.Blue(_settings.DarkMode)
                 : _healthAssessment.Score >= 50
                     ? IosPalette.Orange(_settings.DarkMode)
                     : IosPalette.Red(_settings.DarkMode);
+
+        _pbHealthScore.Value = _healthAssessment.Score;
+        _pbHealthScore.AccentColor = accent;
         _pbHealthScore.Invalidate();
+        _healthDot.DotColor = accent;
     }
 
     private string FormatTweakLiveState(TweakCurrentState state) => state switch

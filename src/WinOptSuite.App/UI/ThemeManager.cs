@@ -102,6 +102,9 @@ public static class ThemeManager
                 case IosProgressBar ipb:
                     ipb.IsDark = dark;
                     break;
+                case IosStatusDot dot:
+                    dot.IsDark = dark;
+                    break;
                 case IosToggleSwitch its:
                     its.IsDark = dark;
                     break;

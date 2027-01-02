@@ -64,4 +64,20 @@ public sealed class LocalizationTests
         loc.SetLanguage("en-US");
         Assert.Equal("Safe Mode", loc.T("mode.safe.title"));
     }
+
+    [Fact]
+    public void AllLocales_ContainNoNonBmpSurrogateEmojis()
+    {
+        // WinForms GDI labels render non-BMP UTF-16 surrogate pairs (e.g. U+1FA7A stethoscope) as two tofu boxes (□□).
+        var loc = new LocalizationService();
+        foreach (var lang in LocalizationService.Languages)
+        {
+            var dict = loc.GetDictionary(lang);
+            foreach (var kv in dict)
+            {
+                bool hasSurrogate = kv.Value.Any(char.IsSurrogate);
+                Assert.False(hasSurrogate, $"Non-BMP surrogate emoji found in {lang} key '{kv.Key}': {kv.Value}");
+            }
+        }
+    }
 }
