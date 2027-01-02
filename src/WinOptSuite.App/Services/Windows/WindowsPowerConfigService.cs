@@ -335,11 +335,11 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
     private async Task<Dictionary<string, int?>> CaptureForceHibernateSnapshotAsync(CancellationToken ct)
     {
         var map = new Dictionary<string, int?>();
-        var (sleepAc, sleepDc) = await QueryPowerSettingAsync(SubSleep, StandbyIdle, ct);
-        var (hibAc, hibDc) = await QueryPowerSettingAsync(SubSleep, HibernateIdle, ct);
-        var (lidAc, lidDc) = await QueryPowerSettingAsync(SubButtons, LidAction, ct);
-        var (pwrAc, pwrDc) = await QueryPowerSettingAsync(SubButtons, PowerButtonAction, ct);
-        var (slpBtnAc, slpBtnDc) = await QueryPowerSettingAsync(SubButtons, SleepButtonAction, ct);
+        var (sleepAc, sleepDc) = await QueryAcDcSettingAsync(SubSleep, StandbyIdle, ct);
+        var (hibAc, hibDc) = await QueryAcDcSettingAsync(SubSleep, HibernateIdle, ct);
+        var (lidAc, lidDc) = await QueryAcDcSettingAsync(SubButtons, LidAction, ct);
+        var (pwrAc, pwrDc) = await QueryAcDcSettingAsync(SubButtons, PowerButtonAction, ct);
+        var (slpBtnAc, slpBtnDc) = await QueryAcDcSettingAsync(SubButtons, SleepButtonAction, ct);
 
         map["sleepAc"] = sleepAc; map["sleepDc"] = sleepDc;
         map["hibAc"] = hibAc; map["hibDc"] = hibDc;
