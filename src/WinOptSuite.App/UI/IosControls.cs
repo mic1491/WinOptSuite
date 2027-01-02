@@ -61,19 +61,58 @@ public sealed class GlassSidebarPanel : Panel
     {
         var rect = ClientRectangle;
         if (rect.Width <= 0 || rect.Height <= 0) return;
+        PaintSidebarGradient(e.Graphics, rect, _isDark);
+    }
 
-        Color top = _isDark ? Color.FromArgb(22, 34, 60) : Color.FromArgb(218, 234, 254);
-        Color mid = _isDark ? Color.FromArgb(17, 25, 45) : Color.FromArgb(232, 236, 252);
-        Color bot = _isDark ? Color.FromArgb(13, 22, 38) : Color.FromArgb(222, 242, 248);
+    public static void PaintSidebarGradient(Graphics g, Rectangle fullSidebarRect, bool isDark)
+    {
+        if (fullSidebarRect.Width <= 0 || fullSidebarRect.Height <= 0) return;
+        Color top = isDark ? Color.FromArgb(22, 34, 60) : Color.FromArgb(218, 234, 254);
+        Color mid = isDark ? Color.FromArgb(17, 25, 45) : Color.FromArgb(232, 236, 252);
+        Color bot = isDark ? Color.FromArgb(13, 22, 38) : Color.FromArgb(222, 242, 248);
 
-        using var brush = new LinearGradientBrush(rect, top, bot, 65f);
+        using var brush = new LinearGradientBrush(fullSidebarRect, top, bot, 65f);
         var blend = new ColorBlend
         {
             Colors = new[] { top, mid, bot },
             Positions = new[] { 0f, 0.52f, 1f }
         };
         brush.InterpolationColors = blend;
-        e.Graphics.FillRectangle(brush, rect);
+        g.FillRectangle(brush, fullSidebarRect);
+    }
+
+    /// <summary>
+    /// Paints the true opaque ancestor surface behind a rounded/translucent child control,
+    /// avoiding WinForms GDI+ black artifacts caused by g.Clear(Color.Transparent).
+    /// </summary>
+    public static void PaintParentBackdrop(Control child, Graphics g, bool isDark)
+    {
+        int offsetX = child.Left;
+        int offsetY = child.Top;
+        Control? cur = child.Parent;
+        while (cur is not null)
+        {
+            if (cur is GlassSidebarPanel gsp)
+            {
+                var sidebarRect = new Rectangle(-offsetX, -offsetY, Math.Max(1, gsp.Width), Math.Max(1, gsp.Height));
+                PaintSidebarGradient(g, sidebarRect, gsp.IsDark);
+                return;
+            }
+            if (cur is IosCardPanel icp)
+            {
+                g.Clear(icp.FillColor);
+                return;
+            }
+            if (cur.BackColor.A == 255)
+            {
+                g.Clear(cur.BackColor);
+                return;
+            }
+            offsetX += cur.Left;
+            offsetY += cur.Top;
+            cur = cur.Parent;
+        }
+        g.Clear(IosPalette.Canvas(isDark));
     }
 }
 
@@ -166,7 +205,7 @@ public sealed class IosNavButton : Button
     {
         var g = pevent.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? IosPalette.Sidebar(_isDark));
+        GlassSidebarPanel.PaintParentBackdrop(this, g, _isDark);
 
         var rect = new Rectangle(1, 1, Math.Max(2, Width - 3), Math.Max(2, Height - 3));
         using var path = IosPalette.CreateRoundedRect(rect, 11);
@@ -252,7 +291,7 @@ public sealed class IosButton : Button
     {
         var g = pevent.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.Clear(Parent?.BackColor ?? SystemColors.Control);
+        GlassSidebarPanel.PaintParentBackdrop(this, g, IsDark);
 
         var rect = new Rectangle(0, 0, Math.Max(2, Width - 1), Math.Max(2, Height - 1));
         using var path = IosPalette.CreateRoundedRect(rect, CornerRadius);
@@ -261,15 +300,15 @@ public sealed class IosButton : Button
         if (IsGlass)
         {
             Color tint = PillBackColor;
-            int alpha = _isHovered ? (IsDark ? 72 : 95) : (IsDark ? 42 : 52);
+            int alpha = _isHovered ? (IsDark ? 72 : 120) : (IsDark ? 42 : 76);
             using var fill = new SolidBrush(Color.FromArgb(alpha, tint.R, tint.G, tint.B));
             g.FillPath(fill, path);
 
-            Color rimColor = IsDark ? Color.FromArgb(85, 255, 255, 255) : Color.FromArgb(145, Math.Min(255, tint.R + 40), Math.Min(255, tint.G + 40), Math.Min(255, tint.B + 40));
+            Color rimColor = IsDark ? Color.FromArgb(85, 255, 255, 255) : Color.FromArgb(165, Math.Min(255, tint.R + 40), Math.Min(255, tint.G + 40), Math.Min(255, tint.B + 40));
             using var rim = new Pen(rimColor, 1f);
             g.DrawPath(rim, path);
 
-            textColor = PillForeColor;
+            textColor = Enabled ? PillForeColor : IosPalette.TextSecondary(IsDark);
         }
         else
         {
@@ -299,6 +338,9 @@ public static class GlassDetailDialog
 {
     public static void Show(IWin32Window owner, string badge, string title, IEnumerable<string> bulletLines, bool dark, string okText)
     {
+        const int dialogClientW = 496;
+        const int textMaxW = 420;
+
         using var dlg = new Form
         {
             Text = title,
@@ -307,10 +349,8 @@ public static class GlassDetailDialog
             MaximizeBox = false,
             MinimizeBox = false,
             ShowInTaskbar = false,
-            Width = 500,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(18),
+            AutoScaleMode = AutoScaleMode.Dpi,
+            Padding = new Padding(14),
             BackColor = IosPalette.Canvas(dark),
             ForeColor = IosPalette.TextPrimary(dark),
             Font = new Font("Microsoft JhengHei UI", 9.5f)
@@ -319,11 +359,17 @@ public static class GlassDetailDialog
         var card = new IosCardPanel
         {
             Dock = DockStyle.Fill,
-            AutoSize = true,
             IsDark = dark,
             FillColor = IosPalette.Card(dark),
             BorderColor = IosPalette.Hairline(dark),
-            Padding = new Padding(18, 14, 18, 14)
+            Padding = new Padding(16, 14, 16, 14)
+        };
+
+        var contentScroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = IosPalette.Card(dark)
         };
 
         var stack = new FlowLayoutPanel
@@ -331,8 +377,9 @@ public static class GlassDetailDialog
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoSize = true,
-            Dock = DockStyle.Fill,
-            BackColor = Color.Transparent
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Location = new Point(0, 0),
+            BackColor = IosPalette.Card(dark)
         };
 
         var lblBadge = new Label
@@ -348,10 +395,10 @@ public static class GlassDetailDialog
         var lblTitle = new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(430, 0),
+            MaximumSize = new Size(textMaxW, 0),
             Text = title,
             ForeColor = IosPalette.TextPrimary(dark),
-            Font = new Font(dlg.Font.FontFamily, 12f, FontStyle.Bold),
+            Font = new Font(dlg.Font.FontFamily, 11.8f, FontStyle.Bold),
             BackColor = Color.Transparent,
             Margin = new Padding(0, 0, 0, 10)
         };
@@ -361,11 +408,13 @@ public static class GlassDetailDialog
 
         foreach (var line in bulletLines.Where(l => !string.IsNullOrWhiteSpace(l)))
         {
+            string trimmed = line.Trim();
+            string formatted = trimmed.StartsWith("•", StringComparison.Ordinal) ? trimmed : $"• {trimmed}";
             var lblLine = new Label
             {
                 AutoSize = true,
-                MaximumSize = new Size(430, 0),
-                Text = $"• {line}",
+                MaximumSize = new Size(textMaxW, 0),
+                Text = formatted,
                 ForeColor = IosPalette.TextSecondary(dark),
                 Font = new Font(dlg.Font.FontFamily, 9.2f),
                 BackColor = Color.Transparent,
@@ -374,20 +423,39 @@ public static class GlassDetailDialog
             stack.Controls.Add(lblLine);
         }
 
+        contentScroll.Controls.Add(stack);
+
+        var footer = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            AutoSize = true,
+            FlowDirection = FlowDirection.RightToLeft,
+            BackColor = IosPalette.Card(dark),
+            Padding = new Padding(0, 10, 0, 0)
+        };
         var btnOk = new IosButton
         {
             Text = okText,
             PillBackColor = IosPalette.Blue(dark),
             PillForeColor = Color.White,
-            Margin = new Padding(0, 10, 0, 0)
+            Margin = new Padding(0)
         };
         btnOk.Click += (_, _) => dlg.Close();
-        stack.Controls.Add(btnOk);
+        footer.Controls.Add(btnOk);
 
-        card.Controls.Add(stack);
+        card.Controls.Add(contentScroll);
+        card.Controls.Add(footer);
         dlg.Controls.Add(card);
         dlg.AcceptButton = btnOk;
         dlg.CancelButton = btnOk;
+
+        // Calculate exact safe client height clamped to current screen working area
+        var pref = stack.GetPreferredSize(new Size(textMaxW, 0));
+        int desiredClientH = Math.Max(200, pref.Height + 108);
+        var wa = owner is Control ownerCtrl ? Screen.FromControl(ownerCtrl).WorkingArea : Screen.PrimaryScreen.WorkingArea;
+        int maxClientH = Math.Max(260, wa.Height - 120);
+        dlg.ClientSize = new Size(dialogClientW, Math.Min(desiredClientH, maxClientH));
+
         ThemeManager.ApplyWindowBackdrop(dlg, dark);
         dlg.ShowDialog(owner);
     }

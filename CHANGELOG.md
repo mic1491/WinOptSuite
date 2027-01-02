@@ -2,6 +2,15 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v3.0.1] - 2027-01-02 — Liquid Glass Rendering, zh-TW/ja-JP Restore & Stability Hotfix
+### Fixed
+- **Eliminated Black Corners on Translucent Glass Buttons (`IosControls.cs`)**: Replaced `g.Clear(Parent?.BackColor)` (which painted solid black whenever parent containers used `Color.Transparent`) with `GlassSidebarPanel.PaintParentBackdrop`, seamlessly rendering the exact parent gradient or card fill behind every translucent glass button.
+- **Locale-Independent `powercfg`, `netsh` & `wevtutil` Parsing (`WindowsCliOutputParser`)**: Fixed snapshot capture on Traditional Chinese (`zh-TW`) and Japanese (`ja-JP`) Windows so reverting `powercfg` tweaks (Force-Hibernate, USB Suspend, PCIe ASPM, Sleep/Monitor timers) restores the exact original AC/DC indices; switched Health Report critical event queries to locale-independent `wevtutil /f:xml`.
+- **Fixed Big5 / Shift-JIS Console Mojibake**: Removed forced `Encoding.UTF8` on Windows CLI stdout/stderr in `HiddenProcessRunner` and `WindowsMaintenanceService` (using OS OEM encoding for `powercfg`/`netsh`/`dism` and UTF-16LE for `sfc /scannow`).
+- **Dark Mode Readability (`MainForm.cs` / `ThemeManager.cs`)**: Fixed hardcoded dark text in Startup & Backup History lists, refreshed all ListViews immediately on theme toggle, and added `glass_warning` dark-mode styling for the Admin relaunch button.
+- **Glass Detail Dialog & Search UX**: Replaced `Form.AutoSize` + `Dock.Fill` with exact screen-clamped sizing + scroll container in `GlassDetailDialog`, added a native Win32 placeholder hint (`EM_SETCUEBANNER`) to the Tweaks search box, and added a scanning indicator to the top-right recommendation pill.
+- **Stability & Networking (`Program.cs`)**: Explicitly enabled `TLS 1.2` on `.NET Framework 4.8` for GitHub Release checks and added global unhandled exception handlers writing crash reports to `%LocalAppData%\WinOptSuite\logs\crash.log`.
+
 ## [v3.0.0] - 2027-01-02 — Liquid Glass Minimalist Edition
 ### Changed / UI Redesign
 - **Windows 11 Liquid Glass & Native DWM Acrylic**: Enabled native DWM Acrylic backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`), rounded window corners (`DWMWA_WINDOW_CORNER_PREFERENCE`), frosted-glass sidebar (`GlassSidebarPanel`), specular-highlight glass cards (`IosCardPanel`), and translucent frosted-glass left menu & footer pills (`IosNavButton` / `IosButton`).

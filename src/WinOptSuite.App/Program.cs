@@ -1,5 +1,7 @@
 using System.IO.Pipes;
+using System.Net;
 using System.Runtime.Versioning;
+using System.Text;
 using System.Windows.Forms;
 using WinOptSuite.App.Services.Windows;
 using WinOptSuite.App.UI;
@@ -16,6 +18,23 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Ensure HTTPS (GitHub Release update check) always supports TLS 1.2+ on .NET Framework 4.8.
+        try
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        }
+        catch { }
+
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => LogCrash("UIThreadException", e.Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            LogCrash("AppDomainUnhandled", e.ExceptionObject as Exception ?? new Exception(e.ExceptionObject?.ToString() ?? "Unknown crash"));
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            LogCrash("UnobservedTask", e.Exception);
+            e.SetObserved();
+        };
+
         var cli = CliArgumentParser.Parse(args);
 
         var settingsStore = new JsonSettingsStore(JsonSettingsStore.DefaultPath);
@@ -164,6 +183,34 @@ internal static class Program
         catch
         {
             // Existing instance may be starting or exiting; ignore.
+        }
+    }
+
+    private static void LogCrash(string source, Exception ex)
+    {
+        try
+        {
+            string logDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "WinOptSuite",
+                "logs");
+            Directory.CreateDirectory(logDir);
+            string logPath = Path.Combine(logDir, "crash.log");
+            string entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{source}] {ex}\r\n{new string('-', 60)}\r\n";
+            File.AppendAllText(logPath, entry, Encoding.UTF8);
+
+            if (source == "UIThreadException")
+            {
+                MessageBox.Show(
+                    $"WinOptSuite 發生未預期的錯誤，已自動記錄至：\n{logPath}\n\n{ex.Message}",
+                    "WinOptSuite — Matt@it診療室",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+        }
+        catch
+        {
+            // Never throw from the crash logger itself.
         }
     }
 }

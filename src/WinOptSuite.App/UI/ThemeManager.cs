@@ -103,13 +103,18 @@ public static class ThemeManager
                     ib.IsDark = dark;
                     if (tag == "glass_neutral")
                     {
-                        ib.PillBackColor = dark ? Color.White : Color.White;
+                        ib.PillBackColor = Color.White;
                         ib.PillForeColor = textPrimary;
                     }
                     else if (tag == "glass_accent")
                     {
                         ib.PillBackColor = IosPalette.Blue(dark);
                         ib.PillForeColor = dark ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204);
+                    }
+                    else if (tag == "glass_warning")
+                    {
+                        ib.PillBackColor = IosPalette.Orange(dark);
+                        ib.PillForeColor = dark ? Color.FromArgb(253, 186, 116) : Color.FromArgb(180, 83, 9);
                     }
                     ib.Invalidate();
                     break;

@@ -514,5 +514,7 @@
   "mode.laptop8gb.short": "Smooth 8GB RAM · Keeps Hibernate",
   "mode.desktop.short": "Full Speed · Clean Windows",
   "mode.esports.short": "Stable 1% Low FPS · Low Ping",
-  "mode.safe.short": "Conservative · Zero-Risk Only"
+  "mode.safe.short": "Conservative · Zero-Risk Only",
+  "ui.smart_rec_scanning": "✨ Scanning PC...",
+  "tweaks.search_placeholder": "Search tweaks (e.g. hibernate, GPU, DNS)..."
 }

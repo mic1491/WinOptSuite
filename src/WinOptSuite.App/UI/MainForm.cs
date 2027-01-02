@@ -329,6 +329,33 @@ public sealed class MainForm : Form
     [DllImport("psapi.dll", SetLastError = true)]
     private static extern bool EmptyWorkingSet(IntPtr hProcess);
 
+    private const int EmSetCueBanner = 0x1501;
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lParam);
+
+    private static void SetTextBoxCueBanner(TextBox? textBox, string cueText)
+    {
+        if (textBox is null || textBox.IsDisposed) return;
+        if (textBox.IsHandleCreated)
+        {
+            SendMessage(textBox.Handle, EmSetCueBanner, (IntPtr)1, cueText);
+        }
+        else
+        {
+            EventHandler? handler = null;
+            handler = (_, _) =>
+            {
+                textBox.HandleCreated -= handler;
+                if (!textBox.IsDisposed)
+                {
+                    SendMessage(textBox.Handle, EmSetCueBanner, (IntPtr)1, cueText);
+                }
+            };
+            textBox.HandleCreated += handler;
+        }
+    }
+
     private static string GetVersionTag()
     {
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
@@ -510,13 +537,14 @@ public sealed class MainForm : Form
 
         _btnRelaunchAdmin = new IosButton
         {
+            Tag = "glass_warning",
             AutoSize = false,
             Width = 204,
             Height = 32,
             IsGlass = true,
             IsDark = _settings.DarkMode,
-            PillBackColor = IosPalette.Orange(false),
-            PillForeColor = Color.FromArgb(180, 83, 9),
+            PillBackColor = IosPalette.Orange(_settings.DarkMode),
+            PillForeColor = _settings.DarkMode ? Color.FromArgb(253, 186, 116) : Color.FromArgb(180, 83, 9),
             Visible = !_isAdmin,
             Margin = new Padding(0, 0, 0, 6)
         };
@@ -560,6 +588,9 @@ public sealed class MainForm : Form
             _settingsStore.Save(_settings);
             ThemeManager.ApplyTheme(this, _settings.DarkMode);
             UpdateModeCardVisuals();
+            RebuildTweakListView();
+            RebuildStartupListView();
+            LoadHistoryList();
             _btnThemeToggle.Text = _settings.DarkMode ? _loc.T("app.light_mode") : _loc.T("app.dark_mode");
         };
 
@@ -1975,6 +2006,8 @@ public sealed class MainForm : Form
 
     private void RebuildStartupListView()
     {
+        Color primaryFg = IosPalette.TextPrimary(_settings.DarkMode);
+        Color mutedFg = IosPalette.TextSecondary(_settings.DarkMode);
         _lvStartup.BeginUpdate();
         _lvStartup.Items.Clear();
         foreach (var s in _startupItems)
@@ -1983,7 +2016,7 @@ public sealed class MainForm : Form
             item.SubItems.Add(s.IsEnabled ? _loc.T("startup.enabled") : _loc.T("startup.disabled"));
             item.SubItems.Add(s.Location.ToString());
             item.SubItems.Add(s.Command);
-            item.ForeColor = s.IsEnabled ? Color.FromArgb(15, 23, 42) : Color.FromArgb(148, 163, 184);
+            item.ForeColor = s.IsEnabled ? primaryFg : mutedFg;
             _lvStartup.Items.Add(item);
         }
         _lvStartup.EndUpdate();
@@ -2114,6 +2147,8 @@ public sealed class MainForm : Form
     {
         var history = _backupStore.Load();
         _historyRecords = history.Records.OrderByDescending(r => r.TimestampUtc).ToList();
+        Color primaryFg = IosPalette.TextPrimary(_settings.DarkMode);
+        Color mutedFg = IosPalette.TextSecondary(_settings.DarkMode);
 
         _lvHistory.BeginUpdate();
         _lvHistory.Items.Clear();
@@ -2128,7 +2163,7 @@ public sealed class MainForm : Form
                 ? _loc.T("history.status_nonrev")
                 : rec.IsReverted ? _loc.T("history.status_reverted") : _loc.T("history.status_applied");
             item.SubItems.Add(status);
-            item.ForeColor = rec.IsReverted ? Color.FromArgb(148, 163, 184) : Color.FromArgb(15, 23, 42);
+            item.ForeColor = rec.IsReverted ? mutedFg : primaryFg;
             _lvHistory.Items.Add(item);
         }
         _lvHistory.EndUpdate();

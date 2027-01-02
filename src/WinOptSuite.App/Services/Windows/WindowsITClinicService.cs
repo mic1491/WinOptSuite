@@ -1088,62 +1088,16 @@ public sealed class WindowsITClinicService : IITClinicService
 
     private static async Task<List<SystemEventSummary>> QueryRecentSystemCriticalEventsAsync(CancellationToken ct)
     {
-        var list = new List<SystemEventSummary>();
         // Last 7 days (604800000 ms), Level 1 (Critical) or 2 (Error), top 10 newest.
-        const string args = "qe System \"/q:*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 604800000]]]\" /c:10 /rd:true /f:text";
+        // Use /f:xml so parsing is 100% independent of Windows UI language (zh-TW / ja-JP / en-US).
+        const string args = "qe System \"/q:*[System[(Level=1 or Level=2) and TimeCreated[timediff(@SystemTime) <= 604800000]]]\" /c:10 /rd:true /f:xml";
         var (code, output) = await RunHiddenCaptureAsync("wevtutil.exe", args, ct);
-        if (code != 0 || string.IsNullOrWhiteSpace(output)) return list;
-
-        DateTime time = DateTime.Now;
-        string source = "";
-        int eventId = 0;
-        string level = "Error";
-        string desc = "";
-        bool inEvent = false;
-
-        void Commit()
+        if (code != 0 || string.IsNullOrWhiteSpace(output))
         {
-            if (inEvent && (!string.IsNullOrWhiteSpace(source) || eventId > 0))
-            {
-                string summary = string.IsNullOrWhiteSpace(desc) ? "(No description)" : desc.Trim();
-                if (summary.Length > 140) summary = summary[..140] + "...";
-                list.Add(new SystemEventSummary(time, source, eventId, level, summary));
-            }
-            inEvent = false;
-            source = "";
-            eventId = 0;
-            level = "Error";
-            desc = "";
+            return new List<SystemEventSummary>();
         }
 
-        foreach (var raw in output.Split('\n'))
-        {
-            string line = raw.Trim();
-            if (line.StartsWith("Event[", StringComparison.OrdinalIgnoreCase))
-            {
-                Commit();
-                inEvent = true;
-                continue;
-            }
-
-            if (!inEvent) continue;
-
-            if (line.StartsWith("Source:", StringComparison.OrdinalIgnoreCase))
-                source = line[7..].Trim();
-            else if (line.StartsWith("Date:", StringComparison.OrdinalIgnoreCase) && DateTime.TryParse(line[5..].Trim(), out var dt))
-                time = dt;
-            else if (line.StartsWith("Event ID:", StringComparison.OrdinalIgnoreCase) && int.TryParse(line[9..].Trim(), out var eid))
-                eventId = eid;
-            else if (line.StartsWith("Level:", StringComparison.OrdinalIgnoreCase))
-                level = line[6..].Trim();
-            else if (line.StartsWith("Description:", StringComparison.OrdinalIgnoreCase))
-                desc = line[12..].Trim();
-            else if (!string.IsNullOrEmpty(line) && string.IsNullOrEmpty(desc) && !line.Contains(':'))
-                desc = line;
-        }
-        Commit();
-
-        return list;
+        return WindowsCliOutputParser.ParseWevtutilXmlEvents(output);
     }
 
     private static Task<int> RunRobocopyAsync(string src, string dest, IProgress<string>? progress, CancellationToken ct)

@@ -514,5 +514,7 @@
   "mode.laptop8gb.short": "省電力・8GB 快適・休止保持",
   "mode.desktop.short": "フル性能・すっきり快適",
   "mode.esports.short": "1% Low FPS 安定・低遅延",
-  "mode.safe.short": "安全な基本項目のみ"
+  "mode.safe.short": "安全な基本項目のみ",
+  "ui.smart_rec_scanning": "✨ ハードウェア診断中...",
+  "tweaks.search_placeholder": "項目を検索（例：休止状態、GPU、DNS）..."
 }

@@ -14,7 +14,8 @@ public static class HiddenProcessRunner
         string fileName,
         string arguments,
         int timeoutMs = 20000,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Encoding? outputEncoding = null)
     {
         var psi = new ProcessStartInfo
         {
@@ -24,10 +25,13 @@ public static class HiddenProcessRunner
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            RedirectStandardError = true
         };
+        if (outputEncoding is not null)
+        {
+            psi.StandardOutputEncoding = outputEncoding;
+            psi.StandardErrorEncoding = outputEncoding;
+        }
 
         using var process = new Process { StartInfo = psi };
         process.Start();

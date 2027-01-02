@@ -88,8 +88,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
             case PowerActionType.OptimizeTcpAutoTuning:
             {
                 var res = await HiddenProcessRunner.RunAsync("netsh", "int tcp show global", cancellationToken: cancellationToken);
-                var m = Regex.Match(res.StdOut, @"Receive Window Auto-Tuning Level\s*:\s*(\S+)", RegexOptions.IgnoreCase);
-                string prevLevel = m.Success ? m.Groups[1].Value.Trim() : "normal";
+                string prevLevel = WinOptSuite.Core.Services.WindowsCliOutputParser.ParseNetshTcpAutoTuningLevel(res.StdOut);
                 snap.ExtraStateJson = JsonSerializer.Serialize(new Dictionary<string, string> { ["level"] = prevLevel });
                 break;
             }
@@ -726,19 +725,10 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
     private static async Task<(int? Ac, int? Dc)> QueryAcDcSettingAsync(string subgroupGuid, string settingGuid, CancellationToken cancellationToken)
     {
         var res = await HiddenProcessRunner.RunAsync("powercfg", $"/query SCHEME_CURRENT {subgroupGuid} {settingGuid}", cancellationToken: cancellationToken);
-        var acMatch = AcIndexRegex().Match(res.StdOut);
-        var dcMatch = DcIndexRegex().Match(res.StdOut);
-
-        int? ac = acMatch.Success && int.TryParse(acMatch.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, null, out int acVal) ? acVal : null;
-        int? dc = dcMatch.Success && int.TryParse(dcMatch.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, null, out int dcVal) ? dcVal : null;
-        return (ac, dc);
+        return WinOptSuite.Core.Services.WindowsCliOutputParser.ParsePowerCfgAcDcIndices(res.StdOut);
     }
 
     private static readonly Regex _guidRegex = new(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", RegexOptions.Compiled);
-    private static readonly Regex _acIndexRegex = new(@"Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex _dcIndexRegex = new(@"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static Regex GuidRegex() => _guidRegex;
-    private static Regex AcIndexRegex() => _acIndexRegex;
-    private static Regex DcIndexRegex() => _dcIndexRegex;
 }

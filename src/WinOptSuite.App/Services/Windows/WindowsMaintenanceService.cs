@@ -138,13 +138,14 @@ public sealed class WindowsMaintenanceService : IMaintenanceService
     public Task<(bool Succeeded, string Summary)> RunSfcScanNowAsync(
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default) =>
-        RunStreamingAdminCommandAsync("sfc.exe", "/scannow", progress, cancellationToken);
+        RunStreamingAdminCommandAsync("sfc.exe", "/scannow", progress, cancellationToken, Encoding.Unicode);
 
     private static async Task<(bool Succeeded, string Summary)> RunStreamingAdminCommandAsync(
         string fileName,
         string arguments,
         IProgress<string>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Encoding? outputEncoding = null)
     {
         if (!ElevationHelper.IsAdministrator())
         {
@@ -161,10 +162,13 @@ public sealed class WindowsMaintenanceService : IMaintenanceService
             CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden,
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
+            RedirectStandardError = true
         };
+        if (outputEncoding is not null)
+        {
+            psi.StandardOutputEncoding = outputEncoding;
+            psi.StandardErrorEncoding = outputEncoding;
+        }
 
         using var proc = new Process { StartInfo = psi };
         proc.OutputDataReceived += (_, e) =>

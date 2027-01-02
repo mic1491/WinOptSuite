@@ -514,5 +514,7 @@
   "mode.laptop8gb.short": "省電防卡頓・保留休眠",
   "mode.desktop.short": "效能全開・系統清爽",
   "mode.esports.short": "穩 1% Low FPS・低延遲",
-  "mode.safe.short": "僅最溫和無風險項目"
+  "mode.safe.short": "僅最溫和無風險項目",
+  "ui.smart_rec_scanning": "✨ 偵測硬體中...",
+  "tweaks.search_placeholder": "搜尋項目（例如：休眠、顯卡、DNS）..."
 }
