@@ -11,7 +11,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>WinOptSuite</AssemblyName>
     <RootNamespace>WinOptSuite.App</RootNamespace>
-    <Version>1.7.1</Version>
+    <Version>1.7.2</Version>
     <TieredPGO>true</TieredPGO>
     <TieredCompilation>true</TieredCompilation>
     <SatelliteResourceLanguages>en;zh-Hant;ja</SatelliteResourceLanguages>

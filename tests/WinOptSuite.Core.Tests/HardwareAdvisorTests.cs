@@ -209,6 +209,71 @@ public sealed class HardwareAdvisorTests
         }
     }
 
+    [Theory]
+    [InlineData("NVIDIA GeForce RTX 4070 SUPER", true)]
+    [InlineData("NVIDIA GeForce RTX 4060 Laptop GPU", true)]
+    [InlineData("NVIDIA GeForce GTX 1660 Ti", true)]
+    [InlineData("AMD Radeon RX 7800 XT", true)]
+    [InlineData("Intel(R) Arc(TM) A770 Graphics", true)]
+    [InlineData("Intel(R) UHD Graphics 770", false)]
+    [InlineData("Intel(R) Iris(R) Xe Graphics", false)]
+    [InlineData("AMD Radeon(TM) Graphics", false)]
+    [InlineData("Microsoft Basic Display Adapter", false)]
+    public void IsDiscreteGamingGpuName_ClassifiesCorrectly(string gpuName, bool expected)
+    {
+        Assert.Equal(expected, HardwareAdvisor.IsDiscreteGamingGpuName(gpuName));
+    }
+
+    [Fact]
+    public void RecommendMode_AutoSelectsEsportsForDiscreteGamingGpuWith16GbOrMore()
+    {
+        var gamingDesktop = MakeProfile(FormFactor.Desktop, hasBattery: false, ramGb: 31.8, DiskMediaType.Ssd) with
+        {
+            Gpus = new[] { new GpuInfo { Name = "NVIDIA GeForce RTX 4070 SUPER", VramMb = 12288 } }
+        };
+        var gamingLaptop = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 15.8, DiskMediaType.Ssd) with
+        {
+            Gpus = new[]
+            {
+                new GpuInfo { Name = "Intel(R) UHD Graphics", VramMb = 128 },
+                new GpuInfo { Name = "NVIDIA GeForce RTX 4060 Laptop GPU", VramMb = 8192 }
+            }
+        };
+        var lowRamGamingLaptop = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 7.9, DiskMediaType.Ssd) with
+        {
+            Gpus = new[] { new GpuInfo { Name = "NVIDIA GeForce GTX 1650", VramMb = 4096 } }
+        };
+        var ultrabook = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 15.8, DiskMediaType.Ssd) with
+        {
+            Gpus = new[] { new GpuInfo { Name = "Intel(R) Iris(R) Xe Graphics", VramMb = 128 } }
+        };
+
+        Assert.Equal(OptimizationMode.EsportsGaming, HardwareAdvisor.RecommendMode(gamingDesktop));
+        Assert.Equal(OptimizationMode.EsportsGaming, HardwareAdvisor.RecommendMode(gamingLaptop));
+        Assert.Equal(OptimizationMode.Laptop8Gb, HardwareAdvisor.RecommendMode(lowRamGamingLaptop));
+        Assert.Equal(OptimizationMode.Safe, HardwareAdvisor.RecommendMode(ultrabook));
+        Assert.Equal("NVIDIA GeForce RTX 4060 Laptop GPU", HardwareAdvisor.GetPrimaryDiscreteGamingGpu(gamingLaptop)?.Name);
+    }
+
+    [Fact]
+    public void GetAutoConfigSummaryKeys_ReflectsHardwareTraits()
+    {
+        var gamingLaptop = MakeProfile(FormFactor.Laptop, hasBattery: true, ramGb: 15.8, DiskMediaType.Ssd) with
+        {
+            Gpus = new[] { new GpuInfo { Name = "NVIDIA GeForce RTX 4060 Laptop GPU" } }
+        };
+        var summaryGaming = HardwareAdvisor.GetAutoConfigSummaryKeys(gamingLaptop, OptimizationMode.EsportsGaming);
+        Assert.Contains("auto_summary.gpu_esports", summaryGaming);
+        Assert.Contains("auto_summary.laptop_hibernate", summaryGaming);
+        Assert.Contains("auto_summary.ssd_trim", summaryGaming);
+
+        var oldDesktop = MakeProfile(FormFactor.Desktop, hasBattery: false, ramGb: 7.9, DiskMediaType.Hdd);
+        var summaryOld = HardwareAdvisor.GetAutoConfigSummaryKeys(oldDesktop, OptimizationMode.DesktopPerformance);
+        Assert.Contains("auto_summary.desktop_power", summaryOld);
+        Assert.Contains("auto_summary.low_ram", summaryOld);
+        Assert.Contains("auto_summary.hdd_io", summaryOld);
+    }
+
     private static HardwareProfile MakeProfile(
         FormFactor formFactor,
         bool hasBattery,

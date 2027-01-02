@@ -61,9 +61,51 @@ public static partial class HardwareAdvisor
         return RamTier.Medium;
     }
 
+    public static GpuInfo? GetPrimaryDiscreteGamingGpu(HardwareProfile profile)
+    {
+        if (profile.Gpus is null || profile.Gpus.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var gpu in profile.Gpus)
+        {
+            if (IsDiscreteGamingGpuName(gpu.Name))
+            {
+                return gpu;
+            }
+        }
+
+        return null;
+    }
+
+    public static bool HasDiscreteGamingGpu(HardwareProfile profile) =>
+        GetPrimaryDiscreteGamingGpu(profile) is not null;
+
+    public static bool IsDiscreteGamingGpuName(string? gpuName)
+    {
+        if (string.IsNullOrWhiteSpace(gpuName))
+        {
+            return false;
+        }
+
+        if (IntegratedOrVirtualGpuRegex().IsMatch(gpuName))
+        {
+            return false;
+        }
+
+        return DiscreteGamingGpuRegex().IsMatch(gpuName);
+    }
+
     public static OptimizationMode RecommendMode(HardwareProfile profile)
     {
         bool isLaptop = profile.Power.HasBattery || profile.Power.FormFactor == FormFactor.Laptop;
+        bool hasGamingGpu = HasDiscreteGamingGpu(profile);
+
+        if (hasGamingGpu && profile.Ram.Tier == RamTier.High16GbOrMore)
+        {
+            return OptimizationMode.EsportsGaming;
+        }
 
         if (isLaptop)
         {
@@ -73,6 +115,51 @@ public static partial class HardwareAdvisor
         }
 
         return OptimizationMode.DesktopPerformance;
+    }
+
+    public static IReadOnlyList<string> GetAutoConfigSummaryKeys(HardwareProfile profile, OptimizationMode recommendedMode)
+    {
+        var keys = new List<string>(5);
+        bool isLaptop = profile.Power.HasBattery || profile.Power.FormFactor == FormFactor.Laptop;
+
+        if (recommendedMode == OptimizationMode.EsportsGaming)
+        {
+            keys.Add("auto_summary.gpu_esports");
+        }
+
+        if (isLaptop)
+        {
+            keys.Add("auto_summary.laptop_hibernate");
+        }
+        else
+        {
+            keys.Add("auto_summary.desktop_power");
+        }
+
+        if (profile.Ram.Tier == RamTier.Low8GbOrLess)
+        {
+            keys.Add("auto_summary.low_ram");
+        }
+        else if (profile.Ram.Tier == RamTier.High16GbOrMore && recommendedMode == OptimizationMode.Safe)
+        {
+            keys.Add("auto_summary.high_ram");
+        }
+
+        if (profile.PrimaryDiskType == DiskMediaType.Ssd)
+        {
+            keys.Add("auto_summary.ssd_trim");
+        }
+        else if (profile.PrimaryDiskType == DiskMediaType.Hdd)
+        {
+            keys.Add("auto_summary.hdd_io");
+        }
+
+        if (profile.Cpu.ArchitectureClass == CpuArchitectureClass.LegacyDualCore)
+        {
+            keys.Add("auto_summary.legacy_cpu");
+        }
+
+        return keys;
     }
 
     public static TraySettings GetRecommendedTrayDefaults(HardwareProfile profile)
@@ -348,4 +435,10 @@ public static partial class HardwareAdvisor
 
     [GeneratedRegex(@"\b(?:N95|N97|N100|N150|N200|N300|N305)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex IntelNSeriesRegex();
+
+    [GeneratedRegex(@"(?:GeForce\s+(?:RTX|GTX)|NVIDIA\s+(?:RTX|GTX|TITAN)|\bRTX\s*\d{3,4}|\bGTX\s*(?:9|10|16)\d{2}|Radeon\s*(?:\(TM\)\s*)?RX\s*\d{3,4}|\bRX\s*(?:5\d{2}|6\d{3}|7\d{3}|9\d{3})|Intel\s*(?:\(R\)\s*)?Arc\s*(?:\(TM\)\s*)?[AB]\d{3})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex DiscreteGamingGpuRegex();
+
+    [GeneratedRegex(@"(?:Microsoft\s+Basic|VMware|VirtualBox|Hyper-V|Remote\s+Display|Parsec|Citrix|Intel\s*(?:\(R\)\s*)?(?:UHD|HD|Iris)|Radeon\s*\(TM\)\s*Graphics\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex IntegratedOrVirtualGpuRegex();
 }

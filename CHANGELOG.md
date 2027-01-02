@@ -2,6 +2,11 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v1.7.2] - 2027-01-01
+### Improved
+- **Smarter Hardware Auto-Recommendation**: Automatically detects discrete gaming GPUs (NVIDIA GeForce RTX/GTX, AMD Radeon RX, Intel Arc A/B series) paired with >= 16 GB RAM on desktops or gaming laptops and automatically selects **Esports Gaming (`電競效能版`)** mode while preferring the discrete GPU on the Overview GPU card.
+- **Auto-Configuration Summary Banner**: Displays a localized 1-line summary right under the Overview recommendation banner explaining every hardware-driven default applied for the current PC (GPU esports tuning, laptop hibernation/touchpad protection, desktop power, RAM tier auto-clean, SSD TRIM vs HDD I/O reduction, dual-core trimming).
+
 ## [v1.7.1] - 2027-01-01
 ### Improved
 - Enabled .NET 8 single-file compression (`EnableCompressionInSingleFile=true`) and stripped debug symbols (`DebugType=none`, `DebugSymbols=false`) in release builds, drastically reducing the standalone portable `.exe` size (from ~155 MB down to ~60–65 MB) with zero feature or compatibility loss.

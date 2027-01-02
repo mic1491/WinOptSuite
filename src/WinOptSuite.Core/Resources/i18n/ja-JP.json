@@ -8,14 +8,12 @@
   "app.refresh_hw": "ハードウェア再検出",
   "app.recommend_banner": "ハードウェア自動推奨：{0}（{1}）",
   "app.mode_applied_note": "モード既定値とハードウェア保護ルールを適用しました。「最適化項目」で個別に調整できます。",
-
   "tab.overview": "概要とモード",
   "tab.tweaks": "最適化項目",
   "tab.startup": "スタートアップ",
   "tab.appx": "プリインストール削除",
   "tab.tray": "常駐とメモリ",
   "tab.history": "変更履歴と復元",
-
   "hw.os": "OS",
   "hw.cpu": "プロセッサ（CPU）",
   "hw.ram": "メモリ（RAM）",
@@ -38,12 +36,10 @@
   "hw.battery_power": "バッテリー駆動",
   "hw.hibernate_on": "休止状態：有効",
   "hw.hibernate_off": "休止状態：無効",
-
   "advisory.cpu_intel_hybrid": "Intel ハイブリッド CPU を検出：コアパーキングやコア無効化は行わず、Windows スケジューラに委ねます。",
   "advisory.cpu_amd_multicore": "AMD マルチコア CPU を検出：コアパーキングやコア無効化は行わず、安定したスケジューリングを維持します。",
   "advisory.cpu_legacy_dual": "デュアルコア／旧世代 CPU を検出：バックグラウンド、アニメーション、起動遅延、不要サービスを積極的に削減します。",
   "advisory.cpu_standard": "標準マルチコア CPU：コア構成や Core Parking は変更しません。",
-
   "mode.recommended_badge": "★ 自動推奨",
   "mode.laptop8gb.title": "8GB ノートPC版",
   "mode.laptop8gb.desc": "バックグラウンド App・視覚効果削減、Game DVR／Copilot／広告無効、サービス手動化。電池切れ損失を防ぐため休止状態は保持し、AC 高パフォーマンス・バッテリーバランスに切替。",
@@ -53,7 +49,6 @@
   "mode.safe.desc": "100% 復元可能な安全項目のみ選択。一時ファイル削除と休止状態無効化を除外し、事前に復元ポイントを作成して個別復元に対応。",
   "mode.select_btn": "このモードを選択",
   "mode.selected_btn": "選択中",
-
   "overview.desktop_timers": "デスクトップ電源タイマー（AC 接続時のみ、0 = なし）",
   "overview.monitor_timeout": "画面オフ（分）：",
   "overview.sleep_timeout": "スリープ（分）：",
@@ -66,7 +61,6 @@
   "overview.apply_confirm": "{0} 個の最適化項目（モード：{1}）を適用します。続行しますか？",
   "overview.apply_confirm_title": "適用の確認",
   "overview.hibernate_laptop_confirm": "バッテリー搭載のノートPCです。休止状態を無効化すると電池切れ時に作業データが失われる恐れがあります。続行しますか？",
-
   "tweaks.col_name": "最適化項目",
   "tweaks.col_category": "分類",
   "tweaks.col_risk": "リスク",
@@ -78,7 +72,6 @@
   "tweaks.yes": "はい",
   "tweaks.no": "いいえ（削除系）",
   "tweaks.na_prefix": "[対象外] ",
-
   "cat.Background": "バックグラウンド",
   "cat.VisualUx": "視覚・体感",
   "cat.PrivacyConsumer": "プライバシー・広告",
@@ -86,11 +79,9 @@
   "cat.Disk": "ディスク（SSD/HDD）",
   "cat.Power": "電源・休止状態",
   "cat.Cleanup": "一時ファイル",
-
   "risk.Safe": "安全",
   "risk.Moderate": "中程度",
   "risk.Caution": "注意",
-
   "reason.safe_mode_nonreversible": "安全モードでは復元不可の削除項目を既定で選択しません。",
   "reason.legacy_cpu_aggressive": "旧世代デュアルコア CPU：負荷削減と応答性改善のため積極的に適用。",
   "reason.low_ram_aggressive": "RAM 8GB 以下：メモリ節約のためバックグラウンドとアニメーションを積極削減。",
@@ -116,7 +107,6 @@
   "reason.laptop_keep_touchpad_accel": "ノートPCではタッチパッド操作性を保つためポインター加速を維持します。",
   "reason.desktop_mouse_precision": "デスクトップ性能版ではマウス加速を無効化し操作精度を高めます。",
   "warn.laptop_hibernate_keep": "⚠ ノートPCで休止状態を無効化すると電池切れ時に作業が失われる恐れがあります。",
-
   "tweak.bg_uwp_apps.title": "バックグラウンド UWP アプリを無効化",
   "tweak.bg_uwp_apps.desc": "Microsoft Store アプリの不要な常駐による CPU/RAM 消費を抑えます。",
   "tweak.bg_startup_delay.title": "サインイン後のスタートアップ遅延を解除",
@@ -187,7 +177,6 @@
   "tweak.pwr_desktop_timers.desc": "「概要とモード」で指定した AC 電源時の時間を適用します。",
   "tweak.clean_temp_files.title": "一時ファイルを安全に削除",
   "tweak.clean_temp_files.desc": "%TEMP% と Windows\\Temp 内の未使用一時ファイルを削除します（復元不可）。",
-
   "startup.info": "Windows タスクマネージャーの「スタートアップ」と完全同期します（StartupApproved を使用し、いつでも再有効化可能）。",
   "startup.col_name": "名前",
   "startup.col_status": "状態",
@@ -199,7 +188,6 @@
   "startup.disable_btn": "選択項目を無効化",
   "startup.refresh_btn": "更新",
   "startup.admin_needed": "システム全体（HKLM / 共通フォルダ）の項目を変更するには管理者権限が必要です。",
-
   "appx.info": "厳選された非必須プリインストールアプリのみ表示します（Store、Defender、Terminal、電卓、メモ帳、フォト、ランタイムは保護対象）。削除後も Microsoft Store から再インストール可能です。",
   "appx.col_name": "アプリ名",
   "appx.col_category": "分類",
@@ -211,7 +199,6 @@
   "appx.confirm_remove": "選択した {0} 個のアプリを削除しますか？（Microsoft Store から再導入可能）",
   "appx.removed_summary": "削除完了：成功 {0} 件、失敗 {1} 件。",
   "appx.scanning": "バックグラウンドでスキャン中（コンソール窓なし）...",
-
   "appx.clipchamp.name": "Clipchamp 動画エディター",
   "appx.clipchamp.desc": "標準搭載のクラウド動画編集アプリ",
   "appx.bingnews.name": "Microsoft ニュース（Bing News）",
@@ -250,7 +237,6 @@
   "appx.xboxoverlay.desc": "ゲーム録画・オーバーレイ機能",
   "appx.copilot.name": "Microsoft Copilot アプリ",
   "appx.copilot.desc": "スタンドアロン Copilot アプリ",
-
   "tray.cpu_live": "現在の CPU 使用率：{0}%",
   "tray.ram_live": "現在のメモリ（RAM）使用率：{0}%（空き {1:F1} GB / 合計 {2:F1} GB）",
   "tray.display_mode": "トレイアイコン表示形式：",
@@ -274,7 +260,6 @@
   "tray.never_cleaned": "まだ実行していません",
   "tray.clean_result_fmt": "RAM {0}% → {1}%（約 {2:F0} MB 解放、{3} プロセス整理{4}）",
   "tray.standby_tag": "、Standby List 含む",
-
   "tray.menu_cpu": "CPU 使用率：{0}%",
   "tray.menu_ram": "RAM 使用率：{0}%",
   "tray.menu_open": "WinOptSuite を開く",
@@ -283,7 +268,6 @@
   "tray.menu_toggle_scheduled": "定期整理（{0} 分毎）",
   "tray.menu_exit": "終了",
   "tray.balloon_title": "WinOptSuite メモリ整理",
-
   "history.info": "変更前に元のレジストリ値・サービス起動種類・電源設定をローカル JSON に保存するため、項目単位またはバッチ単位で復元できます。",
   "history.col_time": "日時",
   "history.col_batch": "バッチ",
@@ -300,7 +284,6 @@
   "history.refresh": "履歴を更新",
   "history.confirm_revert": "「{0}」を変更前の状態に復元しますか？",
   "history.confirm_revert_batch": "バッチ {0} の復元可能な全項目を元に戻しますか？",
-
   "log.no_tweaks_selected": "最適化項目が選択されていません。",
   "log.dry_run_start": "=== ドライランプレビュー開始（バッチ {0}）変更なし ===",
   "log.apply_start": "=== 適用開始：モード {0}、バッチ {1} ===",
@@ -315,10 +298,8 @@
   "log.revert_failed": "✗ 復元失敗：{0} — {1}",
   "log.revert_done": "=== バッチ復元完了：成功 {0}、失敗 {1} ===",
   "log.explorer_restarted": "エクスプローラー（explorer.exe）を再起動し、右クリックメニューを即時反映しました。",
-
   "tab.monitor": "リアルタイム監視",
   "tab.tools": "保守・ネットワーク",
-
   "tweak.ux_win11_classic_context_menu.title": "従来の完全な右クリックメニューを復元（Win11 / WinUtil）",
   "tweak.ux_win11_classic_context_menu.desc": "「その他のオプションを表示」を省き全項目を直接表示。適用・復元時にエクスプローラーを再読み込みしキーを完全復元します。",
   "tweak.wu_unthrottle_bandwidth.title": "Windows Update のダウンロード帯域制限を解除",
@@ -331,7 +312,6 @@
   "tweak.pwr_desktop_no_power_throttling.desc": "バックグラウンド処理の省電力制限を解除します（ノートPCでは省電力優先のため自動スキップ）。",
   "tweak.pwr_desktop_ultimate_perf.title": "「究極のパフォーマンス」電源プランを有効化（デスクトップ任意）",
   "tweak.pwr_desktop_ultimate_perf.desc": "Microsoft 標準の隠し高出力プランを有効化（CPU コアパーキングは変更しません）。",
-
   "mon.note": "ドライバレス純粋監視（Windows 標準 API + NVIDIA 公式 NVML を使用。WinRing0 不使用のためウイルス対策誤検知やアンチチート競合ゼロ）。",
   "mon.cpu_card": "プロセッサ（CPU）",
   "mon.ram_card": "メモリ（RAM）",
@@ -360,7 +340,6 @@
   "mon.disk_io_fmt": "読 {0:F1} MB/s  書 {1:F1} MB/s",
   "mon.bat_val_fmt": "残量 {0}%（{1}）",
   "mon.bat_health_fmt": "バッテリー健康度：{0}%（{1}/{2} mWh）",
-
   "tools.wu_group": "Windows Update キャッシュ修復",
   "tools.wu_reset_desc": "更新が 0% や 99% で停止する場合、更新サービスを停止し SoftwareDistribution\\Download を消去して再起動します（管理者必須）。",
   "tools.wu_reset_btn": "Windows Update ダウンロードキャッシュをリセット",
@@ -377,7 +356,6 @@
   "tools.log_title": "ツール実行ログ",
   "tools.running": "実行中...",
   "tools.admin_required": "この保守ツールには管理者権限が必要です。右上の「管理者として再起動」を押してください。",
-
   "update.check_btn": "更新を確認",
   "update.new_badge_btn": "新版 {0} あり!",
   "update.checking": "確認中...",
@@ -388,7 +366,6 @@
   "update.apply_failed": "更新に失敗しました：{0}",
   "update.restarting": "SHA-256 検証完了。ファイルを置き換えて自動再起動します...",
   "tray.menu_check_update": "GitHub で更新を確認",
-
   "app.dark_mode": "ダーク",
   "app.light_mode": "ライト",
   "tab.clinic": "IT 診療室",
@@ -399,7 +376,6 @@
   "alert.ssd_life_low": "SSD「{0}」の残り寿命が {1}% です。早めのバックアップを推奨します。",
   "alert.ssd_temp_high": "ディスク「{0}」の温度が {1}°C に達しました。冷却を確認してください。",
   "alert.battery_health_low": "バッテリー健康度が {0}% まで低下しています。",
-
   "clinic.sub_report": "健康診断とネットワーク",
   "clinic.sub_winget": "アプリ導入 (winget)",
   "clinic.sub_driver_data": "ドライバ＆データ移行",
@@ -455,12 +431,10 @@
   "clinic.slim_col_path": "フォルダパス",
   "clinic.slim_col_size": "使用容量",
   "clinic.slim_shader_btn": "GPU シェーダーキャッシュを整理 (NVIDIA / AMD / DirectX)",
-
   "cat.GamingGpu": "GPU・eスポーツ FPS",
   "cat.Network": "ネットワーク高速化・低遅延",
   "mode.esports.title": "eスポーツ性能版（FPS＋低遅延）",
   "mode.esports.desc": "デスクトップ／ゲーミングノート向けに 1% Low FPS と通信遅延を最適化：GPU MSI 割込・HAGS・MMCSS・PCIe 省電力無効・低 Ping（ノートは休止保持）。",
-
   "tweak.game_mode_on.title": "Windows ゲームモードを強制オン（Game Mode）",
   "tweak.game_mode_on.desc": "CPU／GPU 資源をゲーム優先に配分しバックグラウンド干渉を抑制します。",
   "tweak.gpu_hags_enable.title": "ハードウェア アクセラレータ GPU スケジューリング（HAGS）",
@@ -482,5 +456,14 @@
   "tweak.net_disable_nagle.title": "Nagle アルゴリズム無効化（オンラインゲーム低遅延）",
   "tweak.net_disable_nagle.desc": "稼働中 NIC に TcpAckFrequency=1・TCPNoDelay=1 を適用し小パケット遅延を削減（復元可）。",
   "tweak.net_disable_nic_powersave.title": "ネットワークアダプタ省電力を無効化（切断・Ping 急上昇防止）",
-  "tweak.net_disable_nic_powersave.desc": "OS による有線／Wi-Fi NIC の自動省電力スリープを防止します。"
+  "tweak.net_disable_nic_powersave.desc": "OS による有線／Wi-Fi NIC の自動省電力スリープを防止します。",
+  "app.auto_summary_prefix": "自動最適化プリセット：{0}",
+  "auto_summary.gpu_esports": "ゲーミング dGPU＋16GB 以上 RAM 検出 → eスポーツ版を推奨（GPU MSI／HAGS／低遅延通信）",
+  "auto_summary.laptop_hibernate": "ノート PC の休止状態・タッチパッドを保護し AC／バッテリー電源切替を有効化",
+  "auto_summary.desktop_power": "デスクトップ向け高パフォーマンス電源と低遅延設定を有効化",
+  "auto_summary.low_ram": "8GB 以下 RAM は 80% 自動解放とバックグラウンド軽量化を有効化",
+  "auto_summary.high_ram": "16GB 以上 RAM は安全モードで視覚アニメーションを保持",
+  "auto_summary.ssd_trim": "SSD はインデックスと SysMain を維持し TRIM を確認",
+  "auto_summary.hdd_io": "HDD は SysMain／検索を手動化しディスク 100% 負荷を軽減",
+  "auto_summary.legacy_cpu": "デュアルコア CPU 向けにバックグラウンドと視覚効果を軽量化"
 }

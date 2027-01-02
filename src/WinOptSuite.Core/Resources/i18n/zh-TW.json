@@ -8,14 +8,12 @@
   "app.refresh_hw": "重新偵測硬體",
   "app.recommend_banner": "依硬體自動推薦：{0}（{1}）",
   "app.mode_applied_note": "已套用模式預設與硬體保護規則。您仍可至「優化細項」自行調整勾選。",
-
   "tab.overview": "總覽與模式",
   "tab.tweaks": "優化細項",
   "tab.startup": "開機啟動項",
   "tab.appx": "預裝軟體清理",
   "tab.tray": "常駐與記憶體",
   "tab.history": "變更紀錄與復原",
-
   "hw.os": "作業系統",
   "hw.cpu": "處理器（CPU）",
   "hw.ram": "記憶體（RAM）",
@@ -38,12 +36,10 @@
   "hw.battery_power": "電池供電",
   "hw.hibernate_on": "休眠：開啟",
   "hw.hibernate_off": "休眠：關閉",
-
   "advisory.cpu_intel_hybrid": "偵測到 Intel 大小核架構：已禁止修改核心停駐與停用核心，交由 Windows 排程器穩定管理。",
   "advisory.cpu_amd_multicore": "偵測到 AMD 多核處理器：已禁止修改核心停駐與停用核心，保留完整排程效率。",
   "advisory.cpu_legacy_dual": "偵測到雙核／老舊 CPU：已預設加強關閉背景 App、動畫、啟動延遲與非必要服務。",
   "advisory.cpu_standard": "標準多核 CPU：未變更任何核心排程或 Core Parking 設定。",
-
   "mode.recommended_badge": "★ 自動推薦",
   "mode.laptop8gb.title": "8GB 筆電版",
   "mode.laptop8gb.desc": "關閉背景 App、啟動項延遲、動畫減少、Game DVR／Copilot／廣告關閉、服務改手動；保留休眠避免沒電遺失工作，插電高效能、電池平衡。",
@@ -53,7 +49,6 @@
   "mode.safe.desc": "只勾選 100% 可還原的安全項目，排除清除暫存與關閉休眠；先建系統還原點，每項皆可單獨復原。",
   "mode.select_btn": "選擇此模式",
   "mode.selected_btn": "目前選擇",
-
   "overview.desktop_timers": "桌機電源時間（僅 AC 插電時套用，0 = 永不）",
   "overview.monitor_timeout": "關閉螢幕（分鐘）：",
   "overview.sleep_timeout": "進入睡眠（分鐘）：",
@@ -66,7 +61,6 @@
   "overview.apply_confirm": "即將套用 {0} 個優化項目（模式：{1}）。確定繼續嗎？",
   "overview.apply_confirm_title": "確認套用優化",
   "overview.hibernate_laptop_confirm": "偵測到此裝置為筆電（含電池），關閉休眠可能導致沒電時遺失工作。確定仍要關閉休眠嗎？",
-
   "tweaks.col_name": "優化項目",
   "tweaks.col_category": "分類",
   "tweaks.col_risk": "風險",
@@ -78,7 +72,6 @@
   "tweaks.yes": "是",
   "tweaks.no": "否（清除類）",
   "tweaks.na_prefix": "[不適用] ",
-
   "cat.Background": "背景與啟動",
   "cat.VisualUx": "視覺與體感",
   "cat.PrivacyConsumer": "隱私與去廣告",
@@ -86,11 +79,9 @@
   "cat.Disk": "磁碟（SSD/HDD）",
   "cat.Power": "電源與休眠",
   "cat.Cleanup": "暫存清理",
-
   "risk.Safe": "安全",
   "risk.Moderate": "中等",
   "risk.Caution": "注意",
-
   "reason.safe_mode_nonreversible": "安全模式不預設勾選不可還原的清除項目。",
   "reason.legacy_cpu_aggressive": "老雙核 CPU：積極減少背景負載與動畫以改善流暢度。",
   "reason.low_ram_aggressive": "RAM 8GB 以下：積極減少背景程式與動畫以節省記憶體。",
@@ -116,7 +107,6 @@
   "reason.laptop_keep_touchpad_accel": "筆電預設保留指標加速，維持觸控板自然手感。",
   "reason.desktop_mouse_precision": "桌機效能版預設關閉滑鼠加速，提升指標精準度。",
   "warn.laptop_hibernate_keep": "⚠ 筆電關閉休眠有電池耗盡遺失未儲存工作的風險。",
-
   "tweak.bg_uwp_apps.title": "關閉背景 UWP 應用程式",
   "tweak.bg_uwp_apps.desc": "禁止 Microsoft Store 背景 App 在背景常駐耗用 CPU 與 RAM。",
   "tweak.bg_startup_delay.title": "移除開機啟動項延遲",
@@ -187,7 +177,6 @@
   "tweak.pwr_desktop_timers.desc": "套用「總覽與模式」中指定的 AC 關閉螢幕與進入睡眠分鐘數。",
   "tweak.clean_temp_files.title": "清理系統與使用者暫存檔",
   "tweak.clean_temp_files.desc": "安全刪除 %TEMP% 與 Windows\\Temp 內未被鎖定的舊暫存檔（不可還原）。",
-
   "startup.info": "與 Windows 工作管理員「開機應用程式」完全同步（採用 StartupApproved 紀錄，停用後可隨時重新啟用）。",
   "startup.col_name": "名稱",
   "startup.col_status": "狀態",
@@ -199,7 +188,6 @@
   "startup.disable_btn": "停用選取項",
   "startup.refresh_btn": "重新整理",
   "startup.admin_needed": "修改此全域（HKLM / 共用資料夾）開機項目需要系統管理員權限。",
-
   "appx.info": "僅列出經篩選的非核心預裝 App（已排除 Microsoft Store、Defender、終端機、計算機、記事本、相片與執行庫）。移除後隨時可從 Microsoft Store 重新安裝。",
   "appx.col_name": "應用程式",
   "appx.col_category": "分類",
@@ -211,7 +199,6 @@
   "appx.confirm_remove": "確定要移除所選的 {0} 個預裝軟體嗎？（移除後可從 Microsoft Store 裝回）",
   "appx.removed_summary": "移除完成：成功 {0} 項，失敗 {1} 項。",
   "appx.scanning": "正在背景掃描預裝軟體（不跳黑窗）...",
-
   "appx.clipchamp.name": "Clipchamp 影片編輯器",
   "appx.clipchamp.desc": "預裝雲端影片編輯工具",
   "appx.bingnews.name": "Microsoft 新聞（Bing News）",
@@ -250,7 +237,6 @@
   "appx.xboxoverlay.desc": "遊戲錄影與疊加介面",
   "appx.copilot.name": "Microsoft Copilot App",
   "appx.copilot.desc": "獨立 Copilot 應用程式",
-
   "tray.cpu_live": "目前處理器（CPU）使用率：{0}%",
   "tray.ram_live": "目前記憶體（RAM）使用率：{0}%（可用 {1:F1} GB / 總計 {2:F1} GB）",
   "tray.display_mode": "系統匣圖示顯示模式：",
@@ -274,7 +260,6 @@
   "tray.never_cleaned": "尚未執行過清理",
   "tray.clean_result_fmt": "RAM {0}% → {1}%（釋放約 {2:F0} MB，整理 {3} 個處理程序{4}）",
   "tray.standby_tag": "，含 Standby List",
-
   "tray.menu_cpu": "CPU 使用率：{0}%",
   "tray.menu_ram": "RAM 使用率：{0}%",
   "tray.menu_open": "開啟 WinOptSuite 主視窗",
@@ -283,7 +268,6 @@
   "tray.menu_toggle_scheduled": "排程清理（每 {0} 分鐘）",
   "tray.menu_exit": "完全結束",
   "tray.balloon_title": "WinOptSuite 記憶體清理",
-
   "history.info": "每次修改都會在執行前將原始 Registry 數值、服務啟動類型與電源設定備份至本機 JSON，可單項或整批復原。",
   "history.col_time": "時間",
   "history.col_batch": "批次",
@@ -300,7 +284,6 @@
   "history.refresh": "重新整理紀錄",
   "history.confirm_revert": "確定要復原「{0}」到修改前的原始狀態嗎？",
   "history.confirm_revert_batch": "確定要復原批次 {0} 中的所有可還原項目嗎？",
-
   "log.no_tweaks_selected": "尚未勾選任何優化項目。",
   "log.dry_run_start": "=== 開始乾跑預覽（批次 {0}），不會修改系統 ===",
   "log.apply_start": "=== 開始套用優化：模式 {0}，批次 {1} ===",
@@ -315,10 +298,8 @@
   "log.revert_failed": "✗ 復原失敗：{0} — {1}",
   "log.revert_done": "=== 批次復原完成：成功 {0}、失敗 {1} ===",
   "log.explorer_restarted": "已重新載入檔案總管（explorer.exe）使右鍵選單立即生效。",
-
   "tab.monitor": "即時監控",
   "tab.tools": "維護與網路工具",
-
   "tweak.ux_win11_classic_context_menu.title": "恢復傳統完整右鍵選單（Win11 / WinUtil）",
   "tweak.ux_win11_classic_context_menu.desc": "免按「顯示其他選項」直接顯示完整右鍵選單；套用與復原皆自動重載檔案總管並完整清除機碼。",
   "tweak.wu_unthrottle_bandwidth.title": "解除 Windows Update 下載頻寬限速",
@@ -331,7 +312,6 @@
   "tweak.pwr_desktop_no_power_throttling.desc": "避免桌機背景工作與影音轉檔被省電機制降速（筆電自動略過以省電）。",
   "tweak.pwr_desktop_ultimate_perf.title": "啟用「終極效能」電源計畫（桌機選用）",
   "tweak.pwr_desktop_ultimate_perf.desc": "啟用微軟內建隱藏終極效能方案（不修改 CPU 核心停駐；筆電不適用）。",
-
   "mon.note": "純淨免驅動監控（使用 Windows 原生 API 與 NVIDIA 官方 NVML，不載入 WinRing0，零防毒誤報、不衝突遊戲防作弊）。",
   "mon.cpu_card": "處理器（CPU）",
   "mon.ram_card": "記憶體（RAM）",
@@ -360,7 +340,6 @@
   "mon.disk_io_fmt": "讀 {0:F1} MB/s  寫 {1:F1} MB/s",
   "mon.bat_val_fmt": "電量 {0}%（{1}）",
   "mon.bat_health_fmt": "電池健康度：{0}%（{1}/{2} mWh）",
-
   "tools.wu_group": "Windows Update 快取修復",
   "tools.wu_reset_desc": "當更新下載卡在 0% 或 99% 時，停止更新服務並清空 SoftwareDistribution\\Download 快取後自動重啟服務（需管理員）。",
   "tools.wu_reset_btn": "一鍵清空並重置 Windows Update 下載快取",
@@ -377,7 +356,6 @@
   "tools.log_title": "工具執行輸出",
   "tools.running": "執行中，請稍候...",
   "tools.admin_required": "此維護工具需要系統管理員權限，請先點右上角「以系統管理員重啟」。",
-
   "update.check_btn": "檢查更新",
   "update.new_badge_btn": "有新版 {0}！",
   "update.checking": "檢查中...",
@@ -388,7 +366,6 @@
   "update.apply_failed": "更新失敗：{0}",
   "update.restarting": "已驗證 SHA-256 並準備替換檔案，程式即將自動重新啟動...",
   "tray.menu_check_update": "檢查 GitHub 更新",
-
   "app.dark_mode": "深色模式",
   "app.light_mode": "淺色模式",
   "tab.clinic": "IT 診療室",
@@ -399,7 +376,6 @@
   "alert.ssd_life_low": "SSD「{0}」剩餘壽命僅剩 {1}%，建議盡快備份重要資料！",
   "alert.ssd_temp_high": "硬碟「{0}」目前溫度達 {1}°C，請檢查散熱狀況。",
   "alert.battery_health_low": "筆電電池健康度已降至 {0}%，建議評估更換電池。",
-
   "clinic.sub_report": "健檢報告與網路",
   "clinic.sub_winget": "裝機軟體 (winget)",
   "clinic.sub_driver_data": "驅動與資料轉移",
@@ -455,12 +431,10 @@
   "clinic.slim_col_path": "資料夾路徑",
   "clinic.slim_col_size": "佔用空間",
   "clinic.slim_shader_btn": "清理 GPU 著色器快取 (NVIDIA / AMD / DirectX)",
-
   "cat.GamingGpu": "顯卡與電競 FPS",
   "cat.Network": "網路提速與低延遲",
   "mode.esports.title": "電競效能版（FPS＋低延遲）",
   "mode.esports.desc": "針對桌機與電競筆電優化 1% Low FPS 與網路延遲：GPU MSI 中斷、HAGS、MMCSS 排程、PCIe 不省電、降 Ping（筆電仍保留休眠）。",
-
   "tweak.game_mode_on.title": "強制啟用 Windows 遊戲模式（Game Mode）",
   "tweak.game_mode_on.desc": "優先把 CPU／GPU 資源分配給遊戲並抑制背景更新干擾，世界級電競賽事標準設定。",
   "tweak.gpu_hags_enable.title": "啟用硬體加速 GPU 排程（HAGS）",
@@ -482,5 +456,14 @@
   "tweak.net_disable_nagle.title": "停用 Nagle 演算法（線上遊戲降 Ping 微延遲）",
   "tweak.net_disable_nagle.desc": "在作用中網卡啟用 TcpAckFrequency=1 與 TCPNoDelay=1，減少小封包排隊等待延遲（100% 可還原）。",
   "tweak.net_disable_nic_powersave.title": "關閉網卡省電休眠（防遊戲中途瞬斷跳 Ping）",
-  "tweak.net_disable_nic_powersave.desc": "禁止 Windows 自動關閉乙太網路／Wi-Fi 網卡省電，避免對戰中突然斷線或爆 Ping。"
+  "tweak.net_disable_nic_powersave.desc": "禁止 Windows 自動關閉乙太網路／Wi-Fi 網卡省電，避免對戰中突然斷線或爆 Ping。",
+  "app.auto_summary_prefix": "智慧預設配置：{0}",
+  "auto_summary.gpu_esports": "偵測到獨顯＋16GB 以上記憶體，自動推薦電競效能版（GPU MSI／HAGS／低延遲網路）",
+  "auto_summary.laptop_hibernate": "筆電保留休眠與觸控板手感、啟用插電／電池雙模式電源",
+  "auto_summary.desktop_power": "桌機啟用高效能電源與低延遲調校",
+  "auto_summary.low_ram": "≤8GB 記憶體開啟 80% 自動釋放並加強背景減負",
+  "auto_summary.high_ram": "≥16GB 記憶體於安全模式保留視覺動畫",
+  "auto_summary.ssd_trim": "SSD 保留系統索引並自動檢查 TRIM",
+  "auto_summary.hdd_io": "HDD 調降 SysMain／搜尋以減少磁碟 100% 卡頓",
+  "auto_summary.legacy_cpu": "雙核處理器加強背景與視覺減負"
 }

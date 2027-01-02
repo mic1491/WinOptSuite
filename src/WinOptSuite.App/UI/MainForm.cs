@@ -1526,13 +1526,18 @@ public sealed class MainForm : Form
         string hibState = _profile.Power.HibernateEnabled ? _loc.T("hw.hibernate_on") : _loc.T("hw.hibernate_off");
         _hwCards["power"].Sub.Text = $"{pwrState} | {hibState}";
 
-        var gpu = _profile.Gpus.FirstOrDefault();
+        var discreteGpu = HardwareAdvisor.GetPrimaryDiscreteGamingGpu(_profile);
+        var gpu = discreteGpu ?? _profile.Gpus.FirstOrDefault();
         _hwCards["gpu"].Value.Text = gpu?.Name ?? "—";
         _hwCards["gpu"].Sub.Text = gpu is not null && !string.IsNullOrEmpty(gpu.DriverVersion) ? $"Driver {gpu.DriverVersion}" : "";
 
         string modeName = GetModeDisplayName(_recommendedMode);
-        string reasonSummary = $"{(isLaptop ? _loc.T("hw.laptop") : _loc.T("hw.desktop"))} · {_profile.Ram.TotalGb:F0}GB · {diskTypeLabel}";
-        _lblRecommendBanner.Text = _loc.T("app.recommend_banner", modeName, reasonSummary);
+        string gpuSummaryPart = discreteGpu is not null ? $" · {discreteGpu.Name}" : "";
+        string reasonSummary = $"{(isLaptop ? _loc.T("hw.laptop") : _loc.T("hw.desktop"))} · {_profile.Ram.TotalGb:F0}GB · {diskTypeLabel}{gpuSummaryPart}";
+        var autoSummaryItems = HardwareAdvisor.GetAutoConfigSummaryKeys(_profile, _recommendedMode)
+            .Select(k => _loc.T(k));
+        string autoSummaryLine = _loc.T("app.auto_summary_prefix", string.Join(" · ", autoSummaryItems));
+        _lblRecommendBanner.Text = $"{_loc.T("app.recommend_banner", modeName, reasonSummary)}\n{autoSummaryLine}";
 
         string cpuAdvisoryKey = HardwareAdvisor.GetCpuAdvisoryKey(_profile.Cpu.ArchitectureClass) ?? "advisory.cpu_standard";
         _lblCpuAdvisory.Text = _loc.T(cpuAdvisoryKey);

@@ -8,14 +8,12 @@
   "app.refresh_hw": "Re-detect Hardware",
   "app.recommend_banner": "Auto-Recommended: {0} ({1})",
   "app.mode_applied_note": "Mode defaults and hardware safety rules applied. Customize individual items under Tweaks.",
-
   "tab.overview": "Overview & Modes",
   "tab.tweaks": "Tweaks",
   "tab.startup": "Startup Items",
   "tab.appx": "AppX Debloat",
   "tab.tray": "Tray & Memory",
   "tab.history": "History & Revert",
-
   "hw.os": "Operating System",
   "hw.cpu": "Processor (CPU)",
   "hw.ram": "Memory (RAM)",
@@ -38,12 +36,10 @@
   "hw.battery_power": "On Battery",
   "hw.hibernate_on": "Hibernate: On",
   "hw.hibernate_off": "Hibernate: Off",
-
   "advisory.cpu_intel_hybrid": "Intel Hybrid CPU detected: Core Parking and core disabling are intentionally blocked; Windows scheduler manages P/E cores safely.",
   "advisory.cpu_amd_multicore": "AMD Multi-Core CPU detected: Core Parking and core disabling are intentionally blocked for stable scheduling.",
   "advisory.cpu_legacy_dual": "Legacy dual-core CPU detected: Background apps, animations, startup delay, and non-essential services are aggressively reduced.",
   "advisory.cpu_standard": "Standard multi-core CPU: Core scheduling and Core Parking are left untouched.",
-
   "mode.recommended_badge": "★ Recommended",
   "mode.laptop8gb.title": "8GB Laptop Mode",
   "mode.laptop8gb.desc": "Disables background apps & animations, turns off Game DVR/Copilot/consumer ads, sets services to Manual. Keeps hibernation safe; AC High Performance, Battery Balanced.",
@@ -53,7 +49,6 @@
   "mode.safe.desc": "Only selects 100% reversible Safe-risk items (skips temp deletion and hibernation changes). Creates a Restore Point first with per-item Revert.",
   "mode.select_btn": "Select Mode",
   "mode.selected_btn": "Selected",
-
   "overview.desktop_timers": "Desktop Power Timers (AC only, 0 = Never)",
   "overview.monitor_timeout": "Display Off (min):",
   "overview.sleep_timeout": "Sleep (min):",
@@ -66,7 +61,6 @@
   "overview.apply_confirm": "Apply {0} selected tweaks (Mode: {1})?",
   "overview.apply_confirm_title": "Confirm Optimization",
   "overview.hibernate_laptop_confirm": "This device has a battery. Disabling hibernation can cause data loss if battery runs out. Continue anyway?",
-
   "tweaks.col_name": "Tweak",
   "tweaks.col_category": "Category",
   "tweaks.col_risk": "Risk",
@@ -78,7 +72,6 @@
   "tweaks.yes": "Yes",
   "tweaks.no": "No (Cleanup)",
   "tweaks.na_prefix": "[N/A] ",
-
   "cat.Background": "Background",
   "cat.VisualUx": "Visual / UX",
   "cat.PrivacyConsumer": "Privacy & Ads",
@@ -86,11 +79,9 @@
   "cat.Disk": "Disk (SSD/HDD)",
   "cat.Power": "Power & Sleep",
   "cat.Cleanup": "Cleanup",
-
   "risk.Safe": "Safe",
   "risk.Moderate": "Moderate",
   "risk.Caution": "Caution",
-
   "reason.safe_mode_nonreversible": "Safe Mode does not pre-select non-reversible cleanup items.",
   "reason.legacy_cpu_aggressive": "Legacy dual-core CPU: aggressively reducing background load & animations.",
   "reason.low_ram_aggressive": "≤8GB RAM: aggressively reducing background apps & animations.",
@@ -116,7 +107,6 @@
   "reason.laptop_keep_touchpad_accel": "Laptops keep pointer acceleration on for natural trackpad feel.",
   "reason.desktop_mouse_precision": "Desktop Performance disables mouse acceleration for 1:1 pointer accuracy.",
   "warn.laptop_hibernate_keep": "⚠ Disabling hibernation on a laptop risks losing work on battery depletion.",
-
   "tweak.bg_uwp_apps.title": "Disable Background UWP Apps",
   "tweak.bg_uwp_apps.desc": "Stops Microsoft Store apps from running persistently in the background.",
   "tweak.bg_startup_delay.title": "Remove Login Startup Delay",
@@ -187,7 +177,6 @@
   "tweak.pwr_desktop_timers.desc": "Sets AC display-off and sleep timeouts configured in Overview & Modes.",
   "tweak.clean_temp_files.title": "Clean Temporary Files",
   "tweak.clean_temp_files.desc": "Safely deletes unlocked files in %TEMP% and Windows\\Temp (non-reversible).",
-
   "startup.info": "Fully synced with Task Manager Startup Apps via StartupApproved registry entries (reversible anytime).",
   "startup.col_name": "Name",
   "startup.col_status": "Status",
@@ -199,7 +188,6 @@
   "startup.disable_btn": "Disable Selected",
   "startup.refresh_btn": "Refresh",
   "startup.admin_needed": "Modifying machine-wide (HKLM / Common Startup) entries requires Administrator rights.",
-
   "appx.info": "Shows curated non-core preinstalled apps only (Store, Defender, Terminal, Calculator, Notepad, Photos, and runtimes are protected). Any removed app can be reinstalled from the Microsoft Store.",
   "appx.col_name": "Application",
   "appx.col_category": "Category",
@@ -211,7 +199,6 @@
   "appx.confirm_remove": "Remove {0} selected preinstalled app(s)? (Can be reinstalled via Microsoft Store)",
   "appx.removed_summary": "Removal finished: {0} succeeded, {1} failed.",
   "appx.scanning": "Scanning installed AppX packages silently (no console window)...",
-
   "appx.clipchamp.name": "Clipchamp Video Editor",
   "appx.clipchamp.desc": "Preinstalled cloud video editor",
   "appx.bingnews.name": "Microsoft News (Bing News)",
@@ -250,7 +237,6 @@
   "appx.xboxoverlay.desc": "Game recording & overlay widget",
   "appx.copilot.name": "Microsoft Copilot App",
   "appx.copilot.desc": "Standalone Copilot app",
-
   "tray.cpu_live": "Current CPU Usage: {0}%",
   "tray.ram_live": "Current RAM Usage: {0}% ({1:F1} GB free / {2:F1} GB total)",
   "tray.display_mode": "Tray Icon Display Mode:",
@@ -274,7 +260,6 @@
   "tray.never_cleaned": "Never cleaned yet",
   "tray.clean_result_fmt": "RAM {0}% → {1}% (~{2:F0} MB freed, {3} processes trimmed{4})",
   "tray.standby_tag": ", incl. Standby List",
-
   "tray.menu_cpu": "CPU Usage: {0}%",
   "tray.menu_ram": "RAM Usage: {0}%",
   "tray.menu_open": "Open WinOptSuite",
@@ -283,7 +268,6 @@
   "tray.menu_toggle_scheduled": "Scheduled Clean (every {0} min)",
   "tray.menu_exit": "Exit",
   "tray.balloon_title": "WinOptSuite RAM Clean",
-
   "history.info": "Original registry values, service startup modes, and power settings are backed up to local JSON before every change so you can revert individual items or an entire batch.",
   "history.col_time": "Time",
   "history.col_batch": "Batch",
@@ -300,7 +284,6 @@
   "history.refresh": "Refresh History",
   "history.confirm_revert": "Revert '{0}' to its original state before modification?",
   "history.confirm_revert_batch": "Revert all reversible items in batch {0}?",
-
   "log.no_tweaks_selected": "No tweaks selected.",
   "log.dry_run_start": "=== Starting Dry-Run Preview (Batch {0}) — no changes written ===",
   "log.apply_start": "=== Applying tweaks: Mode {0}, Batch {1} ===",
@@ -315,10 +298,8 @@
   "log.revert_failed": "✗ Revert failed: {0} — {1}",
   "log.revert_done": "=== Batch revert done: {0} succeeded, {1} failed ===",
   "log.explorer_restarted": "Restarted File Explorer (explorer.exe) so context menu changes take effect immediately.",
-
   "tab.monitor": "Live Monitor",
   "tab.tools": "Maintenance & Network",
-
   "tweak.ux_win11_classic_context_menu.title": "Restore Classic Full Right-Click Menu (Win11 / WinUtil)",
   "tweak.ux_win11_classic_context_menu.desc": "Skips 'Show more options' in Windows 11. Automatically restarts Explorer and deletes the entire CLSID key cleanly on revert.",
   "tweak.wu_unthrottle_bandwidth.title": "Unthrottle Windows Update Download Bandwidth",
@@ -331,7 +312,6 @@
   "tweak.pwr_desktop_no_power_throttling.desc": "Prevents background tasks from being throttled on desktops (auto-skipped on laptops to save battery).",
   "tweak.pwr_desktop_ultimate_perf.title": "Enable 'Ultimate Performance' Power Plan (Desktop Optional)",
   "tweak.pwr_desktop_ultimate_perf.desc": "Activates Microsoft's built-in hidden Ultimate Performance scheme (leaves CPU core parking untouched; desktop only).",
-
   "mon.note": "Pure driverless monitoring (uses Windows native APIs + official NVIDIA NVML; no WinRing0 driver, zero AV false positives, anti-cheat safe).",
   "mon.cpu_card": "Processor (CPU)",
   "mon.ram_card": "Memory (RAM)",
@@ -360,7 +340,6 @@
   "mon.disk_io_fmt": "R {0:F1} MB/s  W {1:F1} MB/s",
   "mon.bat_val_fmt": "Charge {0}% ({1})",
   "mon.bat_health_fmt": "Battery Health: {0}% ({1}/{2} mWh)",
-
   "tools.wu_group": "Windows Update Cache Reset",
   "tools.wu_reset_desc": "Fixes updates stuck at 0% or 99% by stopping wuauserv/bits, clearing SoftwareDistribution\\Download, and restarting services (Admin required).",
   "tools.wu_reset_btn": "Reset Windows Update Download Cache",
@@ -377,7 +356,6 @@
   "tools.log_title": "Tool Output",
   "tools.running": "Running, please wait...",
   "tools.admin_required": "This maintenance tool requires Administrator privileges. Click 'Restart as Admin' at the top right.",
-
   "update.check_btn": "Check Updates",
   "update.new_badge_btn": "Update {0}!",
   "update.checking": "Checking...",
@@ -388,7 +366,6 @@
   "update.apply_failed": "Update failed: {0}",
   "update.restarting": "SHA-256 verified. Replacing executable and restarting automatically...",
   "tray.menu_check_update": "Check for Updates (GitHub)",
-
   "app.dark_mode": "Dark Mode",
   "app.light_mode": "Light Mode",
   "tab.clinic": "IT Clinic",
@@ -399,7 +376,6 @@
   "alert.ssd_life_low": "SSD '{0}' remaining lifespan is down to {1}%. Back up important data soon!",
   "alert.ssd_temp_high": "Drive '{0}' temperature reached {1}°C. Check system cooling.",
   "alert.battery_health_low": "Laptop battery health dropped to {0}%.",
-
   "clinic.sub_report": "Health Report & Net",
   "clinic.sub_winget": "Apps (winget)",
   "clinic.sub_driver_data": "Drivers & Folders",
@@ -455,12 +431,10 @@
   "clinic.slim_col_path": "Folder Path",
   "clinic.slim_col_size": "Size",
   "clinic.slim_shader_btn": "Clean GPU Shader Cache (NVIDIA / AMD / DirectX)",
-
   "cat.GamingGpu": "GPU & Esports FPS",
   "cat.Network": "Network & Low Ping",
   "mode.esports.title": "Esports Gaming (FPS + Low Ping)",
   "mode.esports.desc": "Optimizes 1% Low FPS & latency for desktops and gaming laptops: GPU MSI interrupts, HAGS, MMCSS priority, PCIe ASPM off, low-ping TCP/Nagle (keeps laptop hibernate).",
-
   "tweak.game_mode_on.title": "Enable Windows Game Mode",
   "tweak.game_mode_on.desc": "Prioritizes CPU/GPU resources for active games and suppresses background update interference.",
   "tweak.gpu_hags_enable.title": "Enable Hardware-Accelerated GPU Scheduling (HAGS)",
@@ -482,5 +456,14 @@
   "tweak.net_disable_nagle.title": "Disable Nagle's Algorithm (Lower Online Game Ping)",
   "tweak.net_disable_nagle.desc": "Sets TcpAckFrequency=1 and TCPNoDelay=1 on active NICs to reduce small-packet queuing latency (100% reversible).",
   "tweak.net_disable_nic_powersave.title": "Disable NIC Power Saving Sleep (Prevent Mid-Game Drops)",
-  "tweak.net_disable_nic_powersave.desc": "Stops Windows from powering down Ethernet/Wi-Fi adapters to save power during gaming."
+  "tweak.net_disable_nic_powersave.desc": "Stops Windows from powering down Ethernet/Wi-Fi adapters to save power during gaming.",
+  "app.auto_summary_prefix": "Auto-configured defaults: {0}",
+  "auto_summary.gpu_esports": "Discrete gaming GPU + >=16GB RAM detected -> Esports mode (GPU MSI / HAGS / low-latency network)",
+  "auto_summary.laptop_hibernate": "Laptop hibernation & touchpad preserved, AC/battery power switching enabled",
+  "auto_summary.desktop_power": "Desktop high-performance power & low-latency tuning enabled",
+  "auto_summary.low_ram": "<=8GB RAM auto-clean at 80% threshold + lighter background load",
+  "auto_summary.high_ram": ">=16GB RAM keeps visual animations in Safe mode",
+  "auto_summary.ssd_trim": "SSD keeps Windows Search/SysMain and verifies TRIM",
+  "auto_summary.hdd_io": "HDD sets SysMain/Search to manual to reduce 100% disk spikes",
+  "auto_summary.legacy_cpu": "Dual-core CPU enables aggressive background and animation trimming"
 }
