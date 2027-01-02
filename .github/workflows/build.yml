@@ -32,6 +32,7 @@ jobs:
           -c Release -r win-x64
           --self-contained true
           -p:PublishSingleFile=true
+          -p:PublishReadyToRun=true
           -p:EnableCompressionInSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=none
@@ -49,7 +50,7 @@ jobs:
           --no-self-contained
           -p:SelfContained=false
           -p:PublishSingleFile=true
-          -p:EnableCompressionInSingleFile=true
+          -p:PublishReadyToRun=true
           -p:DebugType=none
           -p:DebugSymbols=false
           -o artifacts/light

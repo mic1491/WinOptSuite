@@ -214,6 +214,9 @@ public sealed class MainForm : Form
             _settings.DryRunMode = true;
         }
 
+        // Fast startup: suspend layout passes while the whole UI tree is constructed,
+        // then perform a single layout pass at the end.
+        SuspendLayout();
         BuildLayout();
         ApplyFontForLocale(_loc.CurrentLanguage);
         ApplyLocalization();
@@ -222,6 +225,7 @@ public sealed class MainForm : Form
         UpdateModeCardVisuals();
         UpdateLiveMetrics(_hardwareDetector.GetCurrentCpuUsagePercent(), _hardwareDetector.GetCurrentRamInfo());
         LoadHistoryList();
+        ResumeLayout(performLayout: true);
 
         _monitorTimer.Tick += async (_, _) =>
         {
@@ -252,10 +256,17 @@ public sealed class MainForm : Form
         FormClosed += (_, _) => _monitorTimer.Stop();
         Shown += async (_, _) =>
         {
-            await RefreshHardwareAsync(applyRecommendedMode: true);
-            await RefreshStartupAsync();
-            await SyncAutostartCheckboxAsync();
-            _ = CheckForUpdatesQuietAsync();
+            // Fast startup: run independent background scans concurrently instead of serially.
+            await Task.WhenAll(
+                RefreshHardwareAsync(applyRecommendedMode: true),
+                RefreshStartupAsync(),
+                SyncAutostartCheckboxAsync());
+            // Defer the network update check so it never competes with first paint.
+            await Task.Delay(3000);
+            if (!IsDisposed)
+            {
+                _ = CheckForUpdatesQuietAsync();
+            }
         };
     }
 

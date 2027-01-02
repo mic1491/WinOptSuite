@@ -5,6 +5,10 @@ All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented 
 ## [v1.7.1] - 2027-01-01
 ### Improved
 - Enabled .NET 8 single-file compression (`EnableCompressionInSingleFile=true`) and stripped debug symbols (`DebugType=none`, `DebugSymbols=false`) in release builds, drastically reducing the standalone portable `.exe` size (from ~155 MB down to ~60–65 MB) with zero feature or compatibility loss.
+- **Faster startup**: ReadyToRun (AOT-precompiled) app code, Tiered PGO, single-pass UI layout (`SuspendLayout`/`ResumeLayout`), hardware / startup-item / autostart scans now run concurrently, and the online update check is deferred 3 s so it never competes with the first paint.
+- Trimmed unused framework satellite resource languages (keeps en / zh-Hant / ja).
+### Fixed
+- Lightweight (framework-dependent) build no longer requests single-file compression, which .NET only supports for self-contained publishing.
 
 ## [v1.7.0] - 2027-01-01 — iOS Style Split-View Sidebar Edition
 ### Changed / Improved

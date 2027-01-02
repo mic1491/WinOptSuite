@@ -12,6 +12,9 @@
     <AssemblyName>WinOptSuite</AssemblyName>
     <RootNamespace>WinOptSuite.App</RootNamespace>
     <Version>1.7.1</Version>
+    <TieredPGO>true</TieredPGO>
+    <TieredCompilation>true</TieredCompilation>
+    <SatelliteResourceLanguages>en;zh-Hant;ja</SatelliteResourceLanguages>
     <Authors>Matt@it診療室</Authors>
     <Company>Matt@it診療室</Company>
     <Copyright>Copyright (c) 2027 Matt@it診療室</Copyright>
