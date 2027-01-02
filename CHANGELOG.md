@@ -2,6 +2,13 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v2.0.2] - 2027-01-01 — Laptop Force-Hibernate & SleepStudy Diagnostics
+### Added
+- **Laptop Force-Hibernate & Disable Sleep (`pwr_laptop_force_hibernate_disable_sleep`)**: Optional laptop-only, 100% reversible tweak that cures Modern Standby (S0) battery drain, overheating, and wake black-screens — enables Hibernation, routes Lid Close / Power Button / Sleep Button / idle timeouts to Hibernate, disables Sleep idle timeout (`0`), and hides Sleep from the Start Menu. Full original AC/DC and Start Menu state is backed up for one-click restore.
+- **One-Click SleepStudy Diagnostic Report**: Added a **SleepStudy** button inside **IT Clinic -> Crash Diag / Unlock / Hosts** that inspects supported sleep states (`powercfg /a`), lists active wake blockers (`powercfg /requests`), and generates + opens Microsoft's official `powercfg /sleepstudy` HTML report.
+### Fixed
+- Eliminated the remaining 4 `.NET Framework 4.8` nullability compiler warnings in `WinOptSuite.Core` (now 0 warnings / 0 errors across both `net8.0` and `net48`).
+
 ## [v2.0.1] - 2027-01-01 — Full-App Layout & High-DPI Clipping Fix
 ### Fixed
 - **Button Text Clipping (`IosButton`)**: Overrode `GetPreferredSize` using GDI `TextRenderer.MeasureText` so Traditional Chinese, Japanese, and English pill buttons never clip characters with `...` at 100%–175% Windows DPI scaling.

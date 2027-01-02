@@ -105,6 +105,12 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 snap.ExtraStateJson = JsonSerializer.Serialize(prev);
                 break;
             }
+            case PowerActionType.LaptopForceHibernateDisableSleep:
+            {
+                var prev = await CaptureForceHibernateSnapshotAsync(cancellationToken);
+                snap.ExtraStateJson = JsonSerializer.Serialize(prev);
+                break;
+            }
         }
 
         return snap;
@@ -207,6 +213,12 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
                 return $"NIC Power Saving disabled on {count} adapter(s)";
             }
 
+            case PowerActionType.LaptopForceHibernateDisableSleep:
+            {
+                await ApplyForceHibernateDisableSleepAsync(cancellationToken);
+                return "Laptop forced to Hibernate (Lid/Power/Sleep buttons & idle -> Hibernate; Sleep timeout=0 & hidden in Start Menu)";
+            }
+
             default:
                 return actionType.ToString();
         }
@@ -306,7 +318,106 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
             case PowerActionType.DisableNicPowerSaving:
                 RestoreRegistryDWordMap(snapshot.ExtraStateJson, "PnPCapabilities");
                 break;
+
+            case PowerActionType.LaptopForceHibernateDisableSleep:
+                await RestoreForceHibernateSnapshotAsync(snapshot.ExtraStateJson, cancellationToken);
+                break;
         }
+    }
+
+    private const string SubButtons = "4f971e89-eebd-4455-a8de-9e59040e7347";
+    private const string LidAction = "5ca83367-6e45-459f-a27b-476b1d01c936";
+    private const string PowerButtonAction = "7648efa3-dd9c-4e3e-b566-50f929386280";
+    private const string SleepButtonAction = "96996bc0-ad50-47ec-923b-6f41874dd9eb";
+    private const string HibernateIdle = "9d7815a6-7ee4-497e-8888-515a05f02364";
+    private const string FlyoutKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\FlyoutMenuSettings";
+
+    private async Task<Dictionary<string, int?>> CaptureForceHibernateSnapshotAsync(CancellationToken ct)
+    {
+        var map = new Dictionary<string, int?>();
+        var (sleepAc, sleepDc) = await QueryPowerSettingAsync(SubSleep, StandbyIdle, ct);
+        var (hibAc, hibDc) = await QueryPowerSettingAsync(SubSleep, HibernateIdle, ct);
+        var (lidAc, lidDc) = await QueryPowerSettingAsync(SubButtons, LidAction, ct);
+        var (pwrAc, pwrDc) = await QueryPowerSettingAsync(SubButtons, PowerButtonAction, ct);
+        var (slpBtnAc, slpBtnDc) = await QueryPowerSettingAsync(SubButtons, SleepButtonAction, ct);
+
+        map["sleepAc"] = sleepAc; map["sleepDc"] = sleepDc;
+        map["hibAc"] = hibAc; map["hibDc"] = hibDc;
+        map["lidAc"] = lidAc; map["lidDc"] = lidDc;
+        map["pwrAc"] = pwrAc; map["pwrDc"] = pwrDc;
+        map["slpBtnAc"] = slpBtnAc; map["slpBtnDc"] = slpBtnDc;
+
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(FlyoutKeyPath, writable: false);
+            map["showSleep"] = k?.GetValue("ShowSleepOption") is int s ? s : null;
+            map["showHib"] = k?.GetValue("ShowHibernateOption") is int h ? h : null;
+        }
+        catch { }
+
+        return map;
+    }
+
+    private static async Task ApplyForceHibernateDisableSleepAsync(CancellationToken ct)
+    {
+        await HiddenProcessRunner.RunAsync("powercfg", "/hibernate on", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", "/change standby-timeout-ac 0", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", "/change standby-timeout-dc 0", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", "/change hibernate-timeout-ac 30", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", "/change hibernate-timeout-dc 15", cancellationToken: ct);
+
+        // Action value 2 = Hibernate (0=Do nothing, 1=Sleep, 2=Hibernate, 3=Shut down)
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubButtons} {LidAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setdcvalueindex SCHEME_CURRENT {SubButtons} {LidAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubButtons} {PowerButtonAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setdcvalueindex SCHEME_CURRENT {SubButtons} {PowerButtonAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubButtons} {SleepButtonAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", $"/setdcvalueindex SCHEME_CURRENT {SubButtons} {SleepButtonAction} 2", cancellationToken: ct);
+        await HiddenProcessRunner.RunAsync("powercfg", "/setactive SCHEME_CURRENT", cancellationToken: ct);
+
+        try
+        {
+            using var k = Registry.LocalMachine.CreateSubKey(FlyoutKeyPath, writable: true);
+            k?.SetValue("ShowSleepOption", 0, RegistryValueKind.DWord);
+            k?.SetValue("ShowHibernateOption", 1, RegistryValueKind.DWord);
+        }
+        catch { }
+    }
+
+    private static async Task RestoreForceHibernateSnapshotAsync(string? json, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return;
+        try
+        {
+            var map = JsonSerializer.Deserialize<Dictionary<string, int?>>(json!);
+            if (map is null) return;
+
+            async Task RestorePair(string sub, string setting, string acKey, string dcKey)
+            {
+                if (map.TryGetValue(acKey, out var ac) && ac.HasValue)
+                    await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {sub} {setting} {ac.Value}", cancellationToken: ct);
+                if (map.TryGetValue(dcKey, out var dc) && dc.HasValue)
+                    await HiddenProcessRunner.RunAsync("powercfg", $"/setdcvalueindex SCHEME_CURRENT {sub} {setting} {dc.Value}", cancellationToken: ct);
+            }
+
+            await RestorePair(SubSleep, StandbyIdle, "sleepAc", "sleepDc");
+            await RestorePair(SubSleep, HibernateIdle, "hibAc", "hibDc");
+            await RestorePair(SubButtons, LidAction, "lidAc", "lidDc");
+            await RestorePair(SubButtons, PowerButtonAction, "pwrAc", "pwrDc");
+            await RestorePair(SubButtons, SleepButtonAction, "slpBtnAc", "slpBtnDc");
+            await HiddenProcessRunner.RunAsync("powercfg", "/setactive SCHEME_CURRENT", cancellationToken: ct);
+
+            using var k = Registry.LocalMachine.OpenSubKey(FlyoutKeyPath, writable: true);
+            if (k is not null)
+            {
+                if (map.TryGetValue("showSleep", out var s) && s.HasValue) k.SetValue("ShowSleepOption", s.Value, RegistryValueKind.DWord);
+                else k.DeleteValue("ShowSleepOption", throwOnMissingValue: false);
+
+                if (map.TryGetValue("showHib", out var h) && h.HasValue) k.SetValue("ShowHibernateOption", h.Value, RegistryValueKind.DWord);
+                else k.DeleteValue("ShowHibernateOption", throwOnMissingValue: false);
+            }
+        }
+        catch { }
     }
 
     private static List<string> EnumeratePciGpuMsiKeyPaths()

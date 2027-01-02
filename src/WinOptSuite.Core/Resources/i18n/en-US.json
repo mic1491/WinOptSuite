@@ -495,5 +495,9 @@
   "clinic.hosts_group": "Hosts File Manager (Auto .bak Backup)",
   "clinic.hosts_load_btn": "Load Hosts",
   "clinic.hosts_save_btn": "Save Hosts",
-  "clinic.hosts_restore_btn": "Restore Backup"
+  "clinic.hosts_restore_btn": "Restore Backup",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.title": "Laptop Force Hibernate & Disable Sleep (Fix S0 Drain / Overheat)",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.desc": "Enables hibernation, routes Lid Close / Power / Sleep buttons and idle timers to Hibernate, disables Sleep idle timeout, and hides Sleep from Start Menu (100% reversible).",
+  "reason.laptop_force_hibernate_opt": "Optional for laptops: enable if Modern Standby (S0) causes battery drain, overheating, or wake black-screen",
+  "clinic.sleep_study_btn": "SleepStudy Diagnostic Report"
 }

@@ -63,5 +63,26 @@ public sealed class CrashDiagnosticsAdvisorTests
             Assert.True(byId[id].Reversible, $"Tweak must be reversible: {id}");
             Assert.Equal(TweakRisk.Safe, byId[id].Risk);
         }
+
+        Assert.True(byId.ContainsKey("pwr_laptop_force_hibernate_disable_sleep"));
+        Assert.True(byId["pwr_laptop_force_hibernate_disable_sleep"].Reversible);
+
+        var laptop = new HardwareProfile
+        {
+            Power = new PowerChassisInfo { FormFactor = FormFactor.Laptop, HasBattery = true }
+        };
+        var desktop = new HardwareProfile
+        {
+            Power = new PowerChassisInfo { FormFactor = FormFactor.Desktop, HasBattery = false }
+        };
+
+        var laptopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.Laptop8Gb, laptop, TweakCatalog.All)
+            .First(e => e.Definition.Id == "pwr_laptop_force_hibernate_disable_sleep");
+        var desktopEval = HardwareAdvisor.EvaluateTweaks(OptimizationMode.DesktopPerformance, desktop, TweakCatalog.All)
+            .First(e => e.Definition.Id == "pwr_laptop_force_hibernate_disable_sleep");
+
+        Assert.True(laptopEval.IsApplicable);
+        Assert.False(laptopEval.IsRecommendedChecked);
+        Assert.False(desktopEval.IsApplicable);
     }
 }

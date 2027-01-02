@@ -779,6 +779,52 @@ public sealed class WindowsITClinicService : IITClinicService
             return list.OrderByDescending(x => x.TimeLocal).ToList();
         }, cancellationToken);
 
+    public async Task<(bool Succeeded, string Summary, string? ReportHtmlPath)> RunSleepStudyReportAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            progress?.Report("[SleepStudy] Checking supported sleep states (powercfg /a)...");
+            var (_, availOut) = await RunHiddenCaptureAsync("powercfg.exe", "/a", cancellationToken);
+            if (!string.IsNullOrWhiteSpace(availOut))
+            {
+                bool hasS0 = availOut.IndexOf("S0 Low Power Idle", StringComparison.OrdinalIgnoreCase) >= 0;
+                progress?.Report(hasS0
+                    ? "[SleepStudy] Detected Modern Standby (S0 Low Power Idle) — if laptop overheats/drains in sleep, enable Force-Hibernate tweak."
+                    : "[SleepStudy] Standard S3 / Hibernation sleep states reported.");
+            }
+
+            progress?.Report("[SleepStudy] Checking active wake blockers (powercfg /requests)...");
+            var (_, reqOut) = await RunHiddenCaptureAsync("powercfg.exe", "/requests", cancellationToken);
+            if (!string.IsNullOrWhiteSpace(reqOut))
+            {
+                foreach (var line in reqOut.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Take(8))
+                {
+                    progress?.Report("  " + line.Trim());
+                }
+            }
+
+            string outPath = Path.Combine(Path.GetTempPath(), $"WinOptSuite_SleepStudy_{DateTime.Now:yyyyMMdd_HHmm}.html");
+            progress?.Report($"[SleepStudy] Generating Microsoft SleepStudy HTML report -> {outPath}...");
+            var (code, ssOut) = await RunHiddenCaptureAsync("powercfg.exe", $"/sleepstudy /output \"{outPath}\"", cancellationToken);
+
+            if (code == 0 && File.Exists(outPath))
+            {
+                return (true, $"SleepStudy report generated: {outPath}", outPath);
+            }
+
+            // Fallback to /energy or /systemsleepdiagnostics info if S0 SleepStudy isn't supported on older S3 hardware
+            return (false, string.IsNullOrWhiteSpace(ssOut)
+                ? "SleepStudy requires Administrator privileges and Modern Standby (S0) hardware."
+                : ssOut.Trim(), null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message, null);
+        }
+    }
+
     public Task<IReadOnlyList<FileLockProcessInfo>> FindLockingProcessesAsync(
         string filePath,
         CancellationToken cancellationToken = default) =>

@@ -24,7 +24,7 @@ public static class UpdateManifestParser
         version = new Version(0, 0, 0);
         if (string.IsNullOrWhiteSpace(raw)) return false;
 
-        string cleaned = raw.Trim();
+        string cleaned = raw!.Trim();
         if (cleaned.StartsWith("v", StringComparison.OrdinalIgnoreCase))
         {
             cleaned = cleaned[1..];

@@ -495,5 +495,9 @@
   "clinic.hosts_group": "Hosts 簡易管理（儲存自動備份 .bak）",
   "clinic.hosts_load_btn": "讀取 Hosts",
   "clinic.hosts_save_btn": "儲存 Hosts",
-  "clinic.hosts_restore_btn": "還原備份"
+  "clinic.hosts_restore_btn": "還原備份",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.title": "筆電強制改用休眠・停用睡眠（治癒 S0 耗電／發燙／醒不來）",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.desc": "啟用休眠並將合上螢幕、電源鍵、睡眠鍵與閒置逾時全部改為「休眠」，停用睡眠逾時並隱藏開始選單的「睡眠」按鈕，100% 可一鍵還原。",
+  "reason.laptop_force_hibernate_opt": "筆電選配：若遇到 S0 睡眠發燙、掉電或醒不來，建議勾選此項全面改用休眠",
+  "clinic.sleep_study_btn": "睡眠健檢報告 (SleepStudy)"
 }

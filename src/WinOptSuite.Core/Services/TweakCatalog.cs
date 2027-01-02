@@ -805,6 +805,21 @@ public static class TweakCatalog
         },
         new TweakDefinition
         {
+            Id = "pwr_laptop_force_hibernate_disable_sleep",
+            TitleKey = "tweak.pwr_laptop_force_hibernate_disable_sleep.title",
+            DescriptionKey = "tweak.pwr_laptop_force_hibernate_disable_sleep.desc",
+            Category = TweakCategory.Power,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetPower(PowerActionType.LaptopForceHibernateDisableSleep)
+            }
+        },
+        new TweakDefinition
+        {
             Id = "pwr_desktop_high_perf",
             TitleKey = "tweak.pwr_desktop_high_perf.title",
             DescriptionKey = "tweak.pwr_desktop_high_perf.desc",

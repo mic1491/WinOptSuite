@@ -55,7 +55,8 @@ public enum PowerActionType
     EnableGpuMsiMode,
     OptimizeTcpAutoTuning,
     DisableNagleAlgorithm,
-    DisableNicPowerSaving
+    DisableNicPowerSaving,
+    LaptopForceHibernateDisableSleep
 }
 
 public enum TweakActionKind

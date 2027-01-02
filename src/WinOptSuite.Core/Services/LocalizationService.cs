@@ -33,9 +33,9 @@ public sealed class LocalizationService : ILocalizationService
             _dictionaries[lang] = dict;
         }
 
-        if (!string.IsNullOrWhiteSpace(initialLanguage) && _dictionaries.ContainsKey(initialLanguage))
+        if (!string.IsNullOrWhiteSpace(initialLanguage) && _dictionaries.ContainsKey(initialLanguage!))
         {
-            _currentLanguage = initialLanguage;
+            _currentLanguage = initialLanguage!;
         }
     }
 

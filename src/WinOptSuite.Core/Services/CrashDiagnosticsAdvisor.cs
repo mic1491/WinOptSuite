@@ -13,7 +13,7 @@ public static class CrashDiagnosticsAdvisor
     private static readonly Regex HexCodeRegex = new(@"0x[0-9a-fA-F]{1,8}", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public static bool IsProtectedSystemProcess(string? processName) =>
-        string.IsNullOrWhiteSpace(processName) || ProtectedSystemProcesses.Contains(processName.Trim());
+        string.IsNullOrWhiteSpace(processName) || ProtectedSystemProcesses.Contains(processName!.Trim());
 
     public static string ExtractBugCheckCode(string? text)
     {
@@ -49,7 +49,7 @@ public static class CrashDiagnosticsAdvisor
             return "藍屏重啟（BugCheck）：建議檢查近期更新的驅動程式與硬體溫度。";
         }
 
-        string norm = rawCode.Trim().ToUpperInvariant();
+        string norm = rawCode!.Trim().ToUpperInvariant();
         if (norm.StartsWith("0X", StringComparison.Ordinal))
         {
             norm = "0x" + norm.Substring(2).TrimStart('0').PadLeft(2, '0');

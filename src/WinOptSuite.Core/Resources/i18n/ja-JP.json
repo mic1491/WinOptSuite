@@ -495,5 +495,9 @@
   "clinic.hosts_group": "Hosts 簡易エディタ（自動 .bak バックアップ）",
   "clinic.hosts_load_btn": "Hosts 読込",
   "clinic.hosts_save_btn": "Hosts 保存",
-  "clinic.hosts_restore_btn": "バックアップ復元"
+  "clinic.hosts_restore_btn": "バックアップ復元",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.title": "ノート PC 強制休止状態・スリープ無効化（S0 発熱／電池消耗対策）",
+  "tweak.pwr_laptop_force_hibernate_disable_sleep.desc": "休止状態を有効化し、カバー閉じ／電源ボタン／アイドルをすべて休止状態へ切替。スリープ待機を無効化しスタートメニューから非表示にします（完全復元可能）。",
+  "reason.laptop_force_hibernate_opt": "ノート PC 向けオプション：S0 スリープの発熱・電池消耗・復帰不良がある場合に有効化",
+  "clinic.sleep_study_btn": "スリープ診断レポート (SleepStudy)"
 }

@@ -360,6 +360,21 @@ public static partial class HardwareAdvisor
                     }
                     break;
 
+                case "pwr_laptop_force_hibernate_disable_sleep":
+                    if (isLaptop)
+                    {
+                        isApplicable = true;
+                        isChecked = false;
+                        reasonKey = "reason.laptop_force_hibernate_opt";
+                    }
+                    else
+                    {
+                        isApplicable = false;
+                        isChecked = false;
+                        reasonKey = "reason.desktop_laptop_power_na";
+                    }
+                    break;
+
                 case "pwr_desktop_high_perf":
                 case "pwr_desktop_no_power_throttling":
                 case "pwr_usb_no_suspend":

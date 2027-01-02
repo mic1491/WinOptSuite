@@ -78,6 +78,7 @@ public sealed class ITClinicPanel : UserControl
     // Sub 5: Crash Diagnostics, File Locksmith & Hosts
     private GroupBox _grpCrash = null!;
     private Button _btnCrashScan = null!;
+    private Button _btnSleepStudy = null!;
     private ListView _lvCrashes = null!;
     private GroupBox _grpFileLock = null!;
     private TextBox _txtLockFile = null!;
@@ -405,10 +406,12 @@ public sealed class ITClinicPanel : UserControl
         var cLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
         cLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         cLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
         _btnCrashScan = MakeBtn(Color.FromArgb(220, 38, 38));
+        _btnSleepStudy = MakeBtn(Color.FromArgb(14, 116, 144));
         _btnCrashScan.Click += async (_, _) => await ScanCrashesAsync();
-        cBar.Controls.Add(_btnCrashScan);
+        _btnSleepStudy.Click += async (_, _) => await RunSleepStudyAsync();
+        cBar.Controls.AddRange(new Control[] { _btnCrashScan, _btnSleepStudy });
         cLayout.Controls.Add(cBar, 0, 0);
 
         _lvCrashes = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
@@ -545,6 +548,7 @@ public sealed class ITClinicPanel : UserControl
 
         _grpCrash.Text = _loc.T("clinic.crash_group");
         _btnCrashScan.Text = _loc.T("clinic.crash_scan_btn");
+        _btnSleepStudy.Text = _loc.T("clinic.sleep_study_btn");
         _lvCrashes.Columns[0].Text = _loc.T("clinic.crash_col_time");
         _lvCrashes.Columns[1].Text = _loc.T("clinic.crash_col_src");
         _lvCrashes.Columns[2].Text = _loc.T("clinic.crash_col_code");
@@ -855,6 +859,32 @@ public sealed class ITClinicPanel : UserControl
             AppendLog(items.Count == 0
                 ? "[Crash Diag] ✓ No BSOD / Kernel-Power 41 / WHEA crashes found in the last 30 days."
                 : $"[Crash Diag] Found {items.Count} crash / critical event(s) in the last 30 days.");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task RunSleepStudyAsync()
+    {
+        if (_isBusy) return;
+        if (!EnsureAdmin()) return;
+
+        _isBusy = true;
+        var progress = new Progress<string>(line => AppendLog(line));
+        try
+        {
+            var (ok, summary, reportPath) = await _clinic.RunSleepStudyReportAsync(progress);
+            AppendLog($"{(ok ? "✓" : "✗")} {summary}");
+            if (ok && !string.IsNullOrWhiteSpace(reportPath) && File.Exists(reportPath))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo { FileName = reportPath, UseShellExecute = true });
+                }
+                catch { }
+            }
         }
         finally
         {

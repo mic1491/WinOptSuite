@@ -85,9 +85,12 @@ public interface IITClinicService
         IProgress<string>? progress = null,
         CancellationToken cancellationToken = default);
 
-    // BSOD / Crash diagnostics
+    // BSOD / Crash & Sleep diagnostics
     Task<IReadOnlyList<CrashDiagnosticEntry>> AnalyzeRecentCrashesAsync(
         int days = 30,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary, string? ReportHtmlPath)> RunSleepStudyReportAsync(
+        IProgress<string>? progress = null,
         CancellationToken cancellationToken = default);
 
     // File Locksmith (Restart Manager)
