@@ -6,7 +6,7 @@ public sealed record LogicalDriveStatus
     public string Label { get; init; } = "";
     public double TotalGb { get; init; }
     public double FreeGb { get; init; }
-    public int UsedPercent => TotalGb <= 0 ? 0 : (int)Math.Clamp(Math.Round((TotalGb - FreeGb) * 100.0 / TotalGb), 0, 100);
+    public int UsedPercent => TotalGb <= 0 ? 0 : (int)WinOptSuite.Core.CompatMath.Clamp(Math.Round((TotalGb - FreeGb) * 100.0 / TotalGb), 0, 100);
 }
 
 public sealed record DiskHealthStatus

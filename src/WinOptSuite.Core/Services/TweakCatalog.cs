@@ -4,25 +4,25 @@ namespace WinOptSuite.Core.Services;
 
 public static class TweakCatalog
 {
-    private static readonly IReadOnlySet<OptimizationMode> AllModes =
+    private static readonly ISet<OptimizationMode> AllModes =
         new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming, OptimizationMode.Safe };
 
-    private static readonly IReadOnlySet<OptimizationMode> LaptopAndDesktop =
+    private static readonly ISet<OptimizationMode> LaptopAndDesktop =
         new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb, OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming };
 
-    private static readonly IReadOnlySet<OptimizationMode> LaptopOnly =
+    private static readonly ISet<OptimizationMode> LaptopOnly =
         new HashSet<OptimizationMode> { OptimizationMode.Laptop8Gb };
 
-    private static readonly IReadOnlySet<OptimizationMode> DesktopOnly =
+    private static readonly ISet<OptimizationMode> DesktopOnly =
         new HashSet<OptimizationMode> { OptimizationMode.DesktopPerformance };
 
-    private static readonly IReadOnlySet<OptimizationMode> DesktopAndEsports =
+    private static readonly ISet<OptimizationMode> DesktopAndEsports =
         new HashSet<OptimizationMode> { OptimizationMode.DesktopPerformance, OptimizationMode.EsportsGaming };
 
-    private static readonly IReadOnlySet<OptimizationMode> EsportsOnly =
+    private static readonly ISet<OptimizationMode> EsportsOnly =
         new HashSet<OptimizationMode> { OptimizationMode.EsportsGaming };
 
-    private static readonly IReadOnlySet<OptimizationMode> NoDefaultMode =
+    private static readonly ISet<OptimizationMode> NoDefaultMode =
         new HashSet<OptimizationMode>();
 
     public static IReadOnlyList<TweakDefinition> All { get; } = BuildCatalog();
@@ -1109,6 +1109,86 @@ public static class TweakCatalog
             Actions = new[]
             {
                 TweakActionSpec.SetPower(PowerActionType.DisableNicPowerSaving)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "priv_win11_recall_off",
+            TitleKey = "tweak.priv_win11_recall_off.title",
+            DescriptionKey = "tweak.priv_win11_recall_off.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hkcu, @"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1),
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hklm, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_show_file_extensions",
+            TitleKey = "tweak.ux_show_file_extensions.title",
+            DescriptionKey = "tweak.ux_show_file_extensions.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hkcu, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "HideFileExt", 0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_disable_lockscreen_ads",
+            TitleKey = "tweak.ux_disable_lockscreen_ads.title",
+            DescriptionKey = "tweak.ux_disable_lockscreen_ads.desc",
+            Category = TweakCategory.PrivacyConsumer,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = AllModes,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hkcu, @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "RotatingLockScreenOverlayEnabled", 0),
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hkcu, @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", "SubscribedContent-338387Enabled", 0)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "ux_disable_aero_shake",
+            TitleKey = "tweak.ux_disable_aero_shake.title",
+            DescriptionKey = "tweak.ux_disable_aero_shake.desc",
+            Category = TweakCategory.VisualUx,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = false,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hkcu, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "DisallowShaking", 1)
+            }
+        },
+        new TweakDefinition
+        {
+            Id = "wu_enterprise_security_policy",
+            TitleKey = "tweak.wu_enterprise_security_policy.title",
+            DescriptionKey = "tweak.wu_enterprise_security_policy.desc",
+            Category = TweakCategory.Services,
+            Risk = TweakRisk.Safe,
+            Reversible = true,
+            RequiresAdmin = true,
+            DefaultModes = NoDefaultMode,
+            Actions = new[]
+            {
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hklm, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "DeferFeatureUpdates", 1),
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hklm, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "DeferFeatureUpdatesPeriodInDays", 365),
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hklm, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "DeferQualityUpdates", 1),
+                TweakActionSpec.SetRegDWord(RegistryHiveType.Hklm, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "DeferQualityUpdatesPeriodInDays", 4)
             }
         },
         new TweakDefinition

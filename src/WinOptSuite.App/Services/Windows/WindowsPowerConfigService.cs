@@ -169,8 +169,8 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
 
             case PowerActionType.DesktopScreenAndSleepTimers:
             {
-                int monMin = Math.Clamp(settings.DesktopMonitorTimeoutMinutes, 0, 1440);
-                int slpMin = Math.Clamp(settings.DesktopSleepTimeoutMinutes, 0, 1440);
+                int monMin = WinOptSuite.Core.CompatMath.Clamp(settings.DesktopMonitorTimeoutMinutes, 0, 1440);
+                int slpMin = WinOptSuite.Core.CompatMath.Clamp(settings.DesktopSleepTimeoutMinutes, 0, 1440);
                 await HiddenProcessRunner.RunAsync("powercfg", $"/change monitor-timeout-ac {monMin}", cancellationToken: cancellationToken);
                 await HiddenProcessRunner.RunAsync("powercfg", $"/change standby-timeout-ac {slpMin}", cancellationToken: cancellationToken);
                 return $"AC Monitor={monMin}m, Sleep={slpMin}m";
@@ -277,7 +277,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
             case PowerActionType.DisablePcieAspm:
                 if (!string.IsNullOrWhiteSpace(snapshot.ExtraStateJson))
                 {
-                    var dict = JsonSerializer.Deserialize<Dictionary<string, int?>>(snapshot.ExtraStateJson);
+                    var dict = JsonSerializer.Deserialize<Dictionary<string, int?>>(snapshot.ExtraStateJson!);
                     if (dict is not null && dict.TryGetValue("ac", out var prevAc) && prevAc.HasValue)
                     {
                         await HiddenProcessRunner.RunAsync("powercfg", $"/setacvalueindex SCHEME_CURRENT {SubPciExpress} {PcieAspm} {prevAc.Value}", cancellationToken: cancellationToken);
@@ -293,7 +293,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
             case PowerActionType.OptimizeTcpAutoTuning:
                 if (!string.IsNullOrWhiteSpace(snapshot.ExtraStateJson))
                 {
-                    var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(snapshot.ExtraStateJson);
+                    var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(snapshot.ExtraStateJson!);
                     string level = dict is not null && dict.TryGetValue("level", out var lv) && !string.IsNullOrWhiteSpace(lv) ? lv : "normal";
                     await HiddenProcessRunner.RunAsync("netsh", $"int tcp set global autotuninglevel={level}", cancellationToken: cancellationToken);
                 }
@@ -466,7 +466,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
         if (string.IsNullOrWhiteSpace(json)) return;
         try
         {
-            var snap = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int?>>>(json);
+            var snap = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, int?>>>(json!);
             if (snap is null) return;
             foreach (var (path, vals) in snap)
             {
@@ -529,7 +529,7 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
         if (string.IsNullOrWhiteSpace(json)) return;
         try
         {
-            var snap = JsonSerializer.Deserialize<Dictionary<string, int?>>(json);
+            var snap = JsonSerializer.Deserialize<Dictionary<string, int?>>(json!);
             if (snap is null) return;
             foreach (var (path, prev) in snap)
             {
@@ -623,12 +623,11 @@ public sealed partial class WindowsPowerConfigService : IPowerConfigService
         return (ac, dc);
     }
 
-    [GeneratedRegex(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
-    private static partial Regex GuidRegex();
+    private static readonly Regex _guidRegex = new(@"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", RegexOptions.Compiled);
+    private static readonly Regex _acIndexRegex = new(@"Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex _dcIndexRegex = new(@"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    [GeneratedRegex(@"Current AC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase)]
-    private static partial Regex AcIndexRegex();
-
-    [GeneratedRegex(@"Current DC Power Setting Index:\s*0x([0-9a-fA-F]+)", RegexOptions.IgnoreCase)]
-    private static partial Regex DcIndexRegex();
+    private static Regex GuidRegex() => _guidRegex;
+    private static Regex AcIndexRegex() => _acIndexRegex;
+    private static Regex DcIndexRegex() => _dcIndexRegex;
 }

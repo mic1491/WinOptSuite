@@ -155,7 +155,7 @@ public sealed record TweakDefinition
     public bool Reversible { get; init; } = true;
     public bool RequiresAdmin { get; init; }
     public bool RequiresExplorerRestart { get; init; }
-    public IReadOnlySet<OptimizationMode> DefaultModes { get; init; } = new HashSet<OptimizationMode>();
+    public ISet<OptimizationMode> DefaultModes { get; init; } = new HashSet<OptimizationMode>();
     public IReadOnlyList<TweakActionSpec> Actions { get; init; } = Array.Empty<TweakActionSpec>();
 }
 

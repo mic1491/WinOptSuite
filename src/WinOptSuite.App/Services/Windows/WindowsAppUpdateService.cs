@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
@@ -42,7 +43,7 @@ public sealed class WindowsAppUpdateService : IAppUpdateService
                 };
             }
 
-            string json = await resp.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            string json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             return UpdateManifestParser.ParseGitHubReleaseJson(json, currentVersion, preferStandaloneAsset);
         }
         catch (Exception ex)
@@ -91,19 +92,19 @@ public sealed class WindowsAppUpdateService : IAppUpdateService
                 long totalBytes = resp.Content.Headers.ContentLength ?? update.TargetAsset.SizeBytes;
                 double totalMb = totalBytes > 0 ? totalBytes / (1024.0 * 1024.0) : 0;
 
-                await using var netStream = await resp.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                await using var fileStream = new FileStream(stagedPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                using var netStream = await resp.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                using var fileStream = new FileStream(stagedPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
 
                 byte[] buffer = new byte[81920];
                 long downloaded = 0;
                 int lastReportedPct = -1;
                 int read;
-                while ((read = await netStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                while ((read = await netStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    await fileStream.WriteAsync(buffer, 0, read, cancellationToken).ConfigureAwait(false);
                     downloaded += read;
 
-                    int pct = totalBytes > 0 ? (int)Math.Clamp(downloaded * 100L / totalBytes, 0, 100) : 0;
+                    int pct = totalBytes > 0 ? (int)WinOptSuite.Core.CompatMath.Clamp(downloaded * 100L / totalBytes, 0, 100) : 0;
                     if (pct != lastReportedPct)
                     {
                         lastReportedPct = pct;
@@ -116,24 +117,25 @@ public sealed class WindowsAppUpdateService : IAppUpdateService
             if (update.ChecksumAsset is not null && IsTrustedGitHubUrl(update.ChecksumAsset.DownloadUrl))
             {
                 progress?.Report(new UpdateDownloadProgress(100, 0, 0, "verifying"));
-                string sumsText = await Http.GetStringAsync(update.ChecksumAsset.DownloadUrl, cancellationToken).ConfigureAwait(false);
+                string sumsText = await Http.GetStringAsync(update.ChecksumAsset.DownloadUrl).ConfigureAwait(false);
                 string? expectedHash = UpdateManifestParser.ParseExpectedSha256(sumsText, update.TargetAsset.Name);
 
                 if (!string.IsNullOrWhiteSpace(expectedHash))
                 {
-                    await using var fs = File.OpenRead(stagedPath);
-                    byte[] hashBytes = await SHA256.HashDataAsync(fs, cancellationToken).ConfigureAwait(false);
-                    string actualHash = Convert.ToHexString(hashBytes).ToLowerInvariant();
+                    using var fs = File.OpenRead(stagedPath);
+                    using var sha = SHA256.Create();
+                    byte[] hashBytes = sha.ComputeHash(fs);
+                    string actualHash = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
                     if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
                     {
                         TryDelete(stagedPath);
-                        return (false, $"SHA-256 mismatch! Expected {expectedHash[..12]}..., got {actualHash[..12]}...");
+                        return (false, $"SHA-256 mismatch! Expected {expectedHash![..12]}..., got {actualHash[..12]}...");
                     }
                 }
             }
 
             // 3. Stage hidden PowerShell self-replace script and launch it
-            LaunchHiddenSelfReplaceScript(stagedPath, targetExecutablePath, Environment.ProcessId);
+            LaunchHiddenSelfReplaceScript(stagedPath, targetExecutablePath, Process.GetCurrentProcess().Id);
             return (true, "Update staged and verified.");
         }
         catch (Exception ex)

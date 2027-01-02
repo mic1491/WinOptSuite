@@ -240,6 +240,7 @@ public static partial class HardwareAdvisor
                 case "ux_win11_widgets_off":
                 case "ux_win11_end_task":
                 case "ux_win11_classic_context_menu":
+                case "priv_win11_recall_off":
                     if (!profile.Os.IsWindows11)
                     {
                         isChecked = false;
@@ -424,21 +425,17 @@ public static partial class HardwareAdvisor
         _ => null
     };
 
-    [GeneratedRegex(@"i[3579]-1[234]\d{2,3}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex IntelHybridGenRegex();
+    private static readonly Regex _intelHybridGenRegex = new(@"i[3579]-1[234]\d{2,3}", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex _intelCoreUltraRegex = new(@"Core\s*(?:\(TM\)\s*)?Ultra", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex _intelSeries1Regex = new(@"Core\s*(?:\(TM\)\s*)?[357]\s+1\d{2}", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex _intelNSeriesRegex = new(@"\b(?:N95|N97|N100|N150|N200|N300|N305)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex _discreteGamingGpuRegex = new(@"(?:GeForce\s+(?:RTX|GTX)|NVIDIA\s+(?:RTX|GTX|TITAN)|\bRTX\s*\d{3,4}|\bGTX\s*(?:9|10|16)\d{2}|Radeon\s*(?:\(TM\)\s*)?RX\s*\d{3,4}|\bRX\s*(?:5\d{2}|6\d{3}|7\d{3}|9\d{3})|Intel\s*(?:\(R\)\s*)?Arc\s*(?:\(TM\)\s*)?[AB]\d{3})", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex _integratedOrVirtualGpuRegex = new(@"(?:Microsoft\s+Basic|VMware|VirtualBox|Hyper-V|Remote\s+Display|Parsec|Citrix|Intel\s*(?:\(R\)\s*)?(?:UHD|HD|Iris)|Radeon\s*\(TM\)\s*Graphics\b)", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    [GeneratedRegex(@"Core\s*(?:\(TM\)\s*)?Ultra", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex IntelCoreUltraRegex();
-
-    [GeneratedRegex(@"Core\s*(?:\(TM\)\s*)?[357]\s+1\d{2}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex IntelSeries1Regex();
-
-    [GeneratedRegex(@"\b(?:N95|N97|N100|N150|N200|N300|N305)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex IntelNSeriesRegex();
-
-    [GeneratedRegex(@"(?:GeForce\s+(?:RTX|GTX)|NVIDIA\s+(?:RTX|GTX|TITAN)|\bRTX\s*\d{3,4}|\bGTX\s*(?:9|10|16)\d{2}|Radeon\s*(?:\(TM\)\s*)?RX\s*\d{3,4}|\bRX\s*(?:5\d{2}|6\d{3}|7\d{3}|9\d{3})|Intel\s*(?:\(R\)\s*)?Arc\s*(?:\(TM\)\s*)?[AB]\d{3})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex DiscreteGamingGpuRegex();
-
-    [GeneratedRegex(@"(?:Microsoft\s+Basic|VMware|VirtualBox|Hyper-V|Remote\s+Display|Parsec|Citrix|Intel\s*(?:\(R\)\s*)?(?:UHD|HD|Iris)|Radeon\s*\(TM\)\s*Graphics\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex IntegratedOrVirtualGpuRegex();
+    private static Regex IntelHybridGenRegex() => _intelHybridGenRegex;
+    private static Regex IntelCoreUltraRegex() => _intelCoreUltraRegex;
+    private static Regex IntelSeries1Regex() => _intelSeries1Regex;
+    private static Regex IntelNSeriesRegex() => _intelNSeriesRegex;
+    private static Regex DiscreteGamingGpuRegex() => _discreteGamingGpuRegex;
+    private static Regex IntegratedOrVirtualGpuRegex() => _integratedOrVirtualGpuRegex;
 }

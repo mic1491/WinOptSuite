@@ -26,41 +26,14 @@ jobs:
       - name: Run unit tests
         run: dotnet test tests/WinOptSuite.Core.Tests/WinOptSuite.Core.Tests.csproj -c Release
 
-      - name: Publish standalone executable (win-x64)
-        run: >
-          dotnet publish src/WinOptSuite.App/WinOptSuite.App.csproj
-          -c Release -r win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:PublishReadyToRun=true
-          -p:EnableCompressionInSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:DebugType=none
-          -p:DebugSymbols=false
-          -o artifacts/standalone
+      - name: Build single-file executable (.NET Framework 4.8, win-x64)
+        run: dotnet build src/WinOptSuite.App/WinOptSuite.App.csproj -c Release
 
-      - name: Clear obj cache before lightweight publish
-        shell: pwsh
-        run: Remove-Item -Recurse -Force -ErrorAction SilentlyContinue src/WinOptSuite.App/obj
-
-      - name: Publish lightweight executable (win-x64)
-        run: >
-          dotnet publish src/WinOptSuite.App/WinOptSuite.App.csproj
-          -c Release -r win-x64
-          --no-self-contained
-          -p:SelfContained=false
-          -p:PublishSingleFile=true
-          -p:PublishReadyToRun=true
-          -p:DebugType=none
-          -p:DebugSymbols=false
-          -o artifacts/light
-
-      - name: Rename and checksum binaries
+      - name: Rename and checksum binary
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path artifacts/upload | Out-Null
-          Copy-Item artifacts/standalone/WinOptSuite.exe artifacts/upload/WinOptSuite-win-x64-standalone.exe
-          Copy-Item artifacts/light/WinOptSuite.exe artifacts/upload/WinOptSuite-win-x64-light.exe
+          Copy-Item src/WinOptSuite.App/bin/Release/net48/WinOptSuite.exe artifacts/upload/WinOptSuite-win-x64-standalone.exe
           Push-Location artifacts/upload
           Get-FileHash *.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $((Split-Path $_.Path -Leaf))" } | Set-Content -Encoding ascii SHA256SUMS.txt
           Pop-Location
@@ -83,25 +56,20 @@ jobs:
           **WinOptSuite $($env:TAG_NAME)** — Developed by **Matt@it診療室** ([Changelog](https://github.com/mic1491/WinOptSuite/blob/main/CHANGELOG.md))
 
           ## 下載說明（繁體中文）
-          - **WinOptSuite-win-x64-standalone.exe**：獨立單檔免安裝版（內含 .NET 8 Desktop Runtime，下載後直接執行即可）。
-          - **WinOptSuite-win-x64-light.exe**：輕量版（需電腦已安裝 .NET 8 Desktop Runtime）。
+          - **WinOptSuite-win-x64-standalone.exe**：原生單檔免安裝版（.NET Framework 4.8，Windows 10 / 11 內建免裝環境，小於 1 MB、免解壓秒開）。
           - **SHA256SUMS.txt**：可用 PowerShell ``Get-FileHash <檔名> -Algorithm SHA256`` 驗證檔案完整性。
 
-          > 建議首次執行先勾選「乾跑預覽模式」（或以 ``WinOptSuite.exe --dry-run`` 啟動）確認計畫變更項目，再依需要點右上角「以系統管理員重啟」套用。所有可還原項目均會自動備份至 ``%LOCALAPPDATA%\WinOptSuite\backup_history.json``。
+          > 建議首次執行先勾選「乾跑預覽模式」（或以 ``WinOptSuite.exe --dry-run`` 啟動）確認計畫變更項目，再依需要點「以系統管理員重啟」套用。所有可還原項目均會自動備份至 ``%LOCALAPPDATA%\WinOptSuite\backup_history.json``。
 
           ---
 
           ## ダウンロード（日本語）
-          - **WinOptSuite-win-x64-standalone.exe**：スタンドアロン版（.NET 8 Desktop Runtime 同梱、インストール不要）。
-          - **WinOptSuite-win-x64-light.exe**：軽量版（.NET 8 Desktop Runtime が必要）。
-          - 初回はドライラン（プレビュー）または ``--dry-run`` で変更内容を確認してから管理者権限で適用してください。
+          - **WinOptSuite-win-x64-standalone.exe**：ネイティブ単一実行ファイル（.NET Framework 4.8、Windows 10/11 標準搭載のため追加ランタイム不要・1MB 未満・即起動）。
 
           ---
 
           ## Download (English)
-          - **WinOptSuite-win-x64-standalone.exe**: Self-contained portable build (bundles .NET 8 Desktop Runtime).
-          - **WinOptSuite-win-x64-light.exe**: Lightweight build (requires .NET 8 Desktop Runtime).
-          - Verify checksums using ``SHA256SUMS.txt``. Run with ``--dry-run`` first to preview planned changes before applying as Administrator.
+          - **WinOptSuite-win-x64-standalone.exe**: Native single-file portable build (.NET Framework 4.8 — built into Windows 10/11, under 1 MB, zero extraction, instant launch).
 
           ### SHA-256
           ``````
@@ -116,13 +84,11 @@ jobs:
           if ($exists) {
             gh release upload "$env:TAG_NAME" `
               artifacts/upload/WinOptSuite-win-x64-standalone.exe `
-              artifacts/upload/WinOptSuite-win-x64-light.exe `
               artifacts/upload/SHA256SUMS.txt `
               --clobber
           } else {
             gh release create "$env:TAG_NAME" `
               artifacts/upload/WinOptSuite-win-x64-standalone.exe `
-              artifacts/upload/WinOptSuite-win-x64-light.exe `
               artifacts/upload/SHA256SUMS.txt `
               --title "WinOptSuite $env:TAG_NAME" `
               --notes-file artifacts/release_notes.md

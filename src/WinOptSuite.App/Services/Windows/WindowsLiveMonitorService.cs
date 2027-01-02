@@ -120,7 +120,7 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
                     string? n = obj["Name"]?.ToString()?.Trim();
                     if (!string.IsNullOrWhiteSpace(n))
                     {
-                        _cachedGpuName = n;
+                        _cachedGpuName = n!;
                         break;
                     }
                 }
@@ -308,7 +308,7 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
 
             if (valid > 0)
             {
-                return (int)Math.Clamp(Math.Round(sum3D), 0, 100);
+                return (int)WinOptSuite.Core.CompatMath.Clamp(Math.Round(sum3D), 0, 100);
             }
         }
         catch { }
@@ -417,7 +417,7 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
                     int wear = Convert.ToInt32(obj["Wear"]);
                     if (wear >= 0 && wear <= 100)
                     {
-                        remainingLife = Math.Clamp(100 - wear, 0, 100);
+                        remainingLife = WinOptSuite.Core.CompatMath.Clamp(100 - wear, 0, 100);
                     }
                 }
 
@@ -501,13 +501,13 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
         catch { }
 
         int? healthPct = (designCap is > 0 && fullCap is > 0)
-            ? (int)Math.Clamp(Math.Round(fullCap.Value * 100.0 / designCap.Value), 1, 100)
+            ? (int)WinOptSuite.Core.CompatMath.Clamp(Math.Round(fullCap.Value * 100.0 / designCap.Value), 1, 100)
             : null;
 
         return new BatteryHealthStatus
         {
             HasBattery = true,
-            ChargePercent = Math.Clamp(chargePct, 0, 100),
+            ChargePercent = WinOptSuite.Core.CompatMath.Clamp(chargePct, 0, 100),
             IsOnAcPower = onAc,
             DesignCapacityMwh = designCap,
             FullChargedCapacityMwh = fullCap,
@@ -618,7 +618,7 @@ public sealed class WindowsLiveMonitorService : ILiveMonitorService
             try
             {
                 if (_getTemp is not null && _getTemp(_device, 0, out uint t) == 0) temp = (int)t;
-                if (_getUtil is not null && _getUtil(_device, out var u) == 0) util = (int)Math.Clamp(u.Gpu, 0, 100);
+                if (_getUtil is not null && _getUtil(_device, out var u) == 0) util = (int)WinOptSuite.Core.CompatMath.Clamp(u.Gpu, 0, 100);
                 if (_getMem is not null && _getMem(_device, out var m) == 0)
                 {
                     vramUsed = Math.Round(m.Used / (1024.0 * 1024.0), 0);

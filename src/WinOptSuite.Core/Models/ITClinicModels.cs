@@ -98,3 +98,21 @@ public sealed record CliLaunchOptions(
     bool SilentApply,
     OptimizationMode? ApplyMode,
     string? ImportProfilePath);
+
+public sealed record PingNodeBenchmark(
+    string Label,
+    string Host,
+    PingTestResult Result);
+
+public sealed record CrashDiagnosticEntry(
+    DateTime TimeLocal,
+    string Category,
+    string Code,
+    string PlainDiagnosis,
+    string Details);
+
+public sealed record FileLockProcessInfo(
+    int ProcessId,
+    string ProcessName,
+    string Description,
+    bool IsSystemProtected);

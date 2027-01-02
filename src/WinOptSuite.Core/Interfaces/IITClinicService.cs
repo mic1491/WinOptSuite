@@ -72,6 +72,38 @@ public interface IITClinicService
         string host,
         int count = 4,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PingNodeBenchmark>> RunMultiNodePingBenchmarkAsync(
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<WifiProfileInfo>> GetSavedWifiProfilesAsync(
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> ExportWifiProfilesAsync(
+        string destinationFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> ImportWifiProfilesAsync(
+        string sourceFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    // BSOD / Crash diagnostics
+    Task<IReadOnlyList<CrashDiagnosticEntry>> AnalyzeRecentCrashesAsync(
+        int days = 30,
+        CancellationToken cancellationToken = default);
+
+    // File Locksmith (Restart Manager)
+    Task<IReadOnlyList<FileLockProcessInfo>> FindLockingProcessesAsync(
+        string filePath,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> TerminateLockingProcessAsync(
+        int processId,
+        CancellationToken cancellationToken = default);
+
+    // Hosts file management
+    Task<(bool Succeeded, string Content, string HostsPath)> ReadHostsFileAsync(
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> SaveHostsFileAsync(
+        string content,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> RestoreHostsBackupAsync(
         CancellationToken cancellationToken = default);
 }

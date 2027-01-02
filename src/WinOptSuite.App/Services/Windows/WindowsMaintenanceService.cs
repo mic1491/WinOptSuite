@@ -50,7 +50,7 @@ public sealed class WindowsMaintenanceService : IMaintenanceService
                 }
             }
 
-            foreach (var name in services.Reverse())
+            foreach (var name in Enumerable.Reverse(services))
             {
                 progress?.Report($"Starting service: {name}...");
                 TryStartService(name);

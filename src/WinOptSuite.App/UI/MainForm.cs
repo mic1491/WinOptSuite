@@ -276,11 +276,11 @@ public sealed class MainForm : Form
         BeginInvoke(() =>
         {
             if (IsDisposed) return;
-            int clampedCpu = Math.Clamp(cpuPercent, 0, 100);
+            int clampedCpu = WinOptSuite.Core.CompatMath.Clamp(cpuPercent, 0, 100);
             _pbCpu.Value = clampedCpu;
             _lblCpuLive.Text = _loc.T("tray.cpu_live", clampedCpu);
 
-            _pbRam.Value = Math.Clamp(ram.UsedPercent, 0, 100);
+            _pbRam.Value = WinOptSuite.Core.CompatMath.Clamp(ram.UsedPercent, 0, 100);
             _lblRamLive.Text = _loc.T("tray.ram_live", ram.UsedPercent, ram.AvailableGb, ram.TotalGb);
             if (_profile is not null)
             {
@@ -362,9 +362,9 @@ public sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         try
         {
-            if (!string.IsNullOrEmpty(Environment.ProcessPath))
+            if (!string.IsNullOrEmpty(Application.ExecutablePath))
             {
-                Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath);
+                Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             }
         }
         catch { }
@@ -1431,17 +1431,17 @@ public sealed class MainForm : Form
             }
         }
 
-        _numMonitorTimeout.Value = Math.Clamp(_settings.DesktopMonitorTimeoutMinutes, 0, 1440);
-        _numSleepTimeout.Value = Math.Clamp(_settings.DesktopSleepTimeoutMinutes, 0, 1440);
+        _numMonitorTimeout.Value = WinOptSuite.Core.CompatMath.Clamp(_settings.DesktopMonitorTimeoutMinutes, 0, 1440);
+        _numSleepTimeout.Value = WinOptSuite.Core.CompatMath.Clamp(_settings.DesktopSleepTimeoutMinutes, 0, 1440);
         _chkCreateRestorePoint.Checked = _settings.CreateRestorePointBeforeApply;
         _chkDryRun.Checked = _settings.DryRunMode;
 
         SelectTrayDisplayModeItem(_settings.Tray.DisplayMode);
         _chkEnableScheduled.Checked = _settings.Tray.EnableScheduledClean;
-        _numIntervalMin.Value = Math.Clamp(_settings.Tray.ScheduledIntervalMinutes, 5, 1440);
+        _numIntervalMin.Value = WinOptSuite.Core.CompatMath.Clamp(_settings.Tray.ScheduledIntervalMinutes, 5, 1440);
         _chkEnableThreshold.Checked = _settings.Tray.EnableThresholdAutoClean;
-        _numThresholdPct.Value = Math.Clamp(_settings.Tray.ThresholdPercent, 50, 98);
-        _numCooldownMin.Value = Math.Clamp(_settings.Tray.CooldownMinutes, 1, 120);
+        _numThresholdPct.Value = WinOptSuite.Core.CompatMath.Clamp(_settings.Tray.ThresholdPercent, 50, 98);
+        _numCooldownMin.Value = WinOptSuite.Core.CompatMath.Clamp(_settings.Tray.CooldownMinutes, 1, 120);
         _chkCleanStandby.Checked = _settings.Tray.CleanStandbyList;
         _chkMinimizeOnClose.Checked = _settings.Tray.MinimizeToTrayOnClose;
         _chkLaptopAutoPower.Checked = _settings.Tray.AutoSwitchLaptopPowerOnAcChange;
@@ -1793,7 +1793,7 @@ public sealed class MainForm : Form
         _trayContext.ResetScheduledClock();
         _trayContext.RefreshTrayLabels();
 
-        string? exePath = Environment.ProcessPath;
+        string? exePath = Application.ExecutablePath;
         if (!string.IsNullOrEmpty(exePath))
         {
             await _autostartTask.SetEnabledAsync(_chkAutostartHidden.Checked, exePath, _isAdmin);
@@ -2068,7 +2068,7 @@ public sealed class MainForm : Form
     {
         try
         {
-            string? exe = Environment.ProcessPath;
+            string? exe = Application.ExecutablePath;
             if (!string.IsNullOrEmpty(exe) && File.Exists(exe))
             {
                 return new FileInfo(exe).Length > 20L * 1024 * 1024;
@@ -2138,7 +2138,7 @@ public sealed class MainForm : Form
 
             if (confirm != DialogResult.Yes) return;
 
-            string? targetExe = Environment.ProcessPath;
+            string? targetExe = Application.ExecutablePath;
             if (string.IsNullOrWhiteSpace(targetExe))
             {
                 MessageBox.Show(this, _loc.T("update.apply_failed", "ProcessPath unavailable"), _loc.T("app.title"), MessageBoxButtons.OK, MessageBoxIcon.Error);

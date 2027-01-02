@@ -101,7 +101,7 @@ public sealed class WindowsHardwareDetector : IHardwareDetector
         {
             double totalGb = status.ullTotalPhys / (1024d * 1024d * 1024d);
             double availGb = status.ullAvailPhys / (1024d * 1024d * 1024d);
-            int usedPercent = (int)Math.Clamp(status.dwMemoryLoad, 0, 100);
+            int usedPercent = (int)WinOptSuite.Core.CompatMath.Clamp(status.dwMemoryLoad, 0, 100);
             return new RamInfo
             {
                 TotalGb = Math.Round(totalGb, 2),
@@ -169,7 +169,7 @@ public sealed class WindowsHardwareDetector : IHardwareDetector
 
             // Microsoft keeps ProductName as "Windows 10 ..." even on Windows 11 builds >= 22000.
             string normalizedName = build >= 22000
-                ? productName.Replace("Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase)
+                ? WinOptSuite.Core.Net48Extensions.Replace(productName, "Windows 10", "Windows 11", StringComparison.OrdinalIgnoreCase)
                 : productName;
 
             return new OsInfo

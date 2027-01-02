@@ -2,6 +2,23 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v2.0.0] - 2027-01-01 — Ultra-Light Native Edition (< 1 MB Instant Launch) + IT Clinic Pro
+### Changed / Architecture
+- **Migrated to Native .NET Framework 4.8 Single-File (`Costura.Fody`)**: Windows 10 & 11 include .NET Framework 4.8 out of the box — shrinking the standalone portable `.exe` from **72 MB down to ~0.9 MB (< 1 MB)** with **zero extraction delay and instant launch**, while keeping 100% of the iOS Split-View UI and features.
+### Added
+- **Windows 11 / AI / Enterprise Update Tweaks (100% Reversible)**:
+  - Disable Windows 11 AI Recall snapshots (`DisableAIDataAnalysis=1`).
+  - Show known file extensions in File Explorer (`HideFileExt=0`).
+  - Disable Lock Screen ads & Spotlight tips.
+  - Optional: Disable Aero Shake window minimize (`DisallowShaking=1`).
+  - Optional: **Windows Update Enterprise Security Policy** — keeps security/quality updates active (4-day buffer) while deferring major feature upgrades by 365 days.
+- **IT Clinic Pro Diagnostics & Recovery Tools**:
+  - **BSOD & Crash Plain-Language Analyzer**: Scans the last 30 days of `Minidump` files and Windows System Event Log (`BugCheck 1001`, `Kernel-Power 41`, `WHEA-Logger 18/19`) with plain-language root-cause explanations.
+  - **Multi-Node DNS Ping Benchmark**: Concurrently benchmarks HiNet (`168.95.1.1`), Cloudflare (`1.1.1.1`), Google (`8.8.8.8`), Quad9 (`9.9.9.9`), and OpenDNS (`208.67.222.222`) and recommends the fastest node.
+  - **One-Click Wi-Fi XML Backup & Restore**: Exports all saved Wi-Fi profiles (including keys) via `netsh wlan export` and batch-imports them after a clean Windows reinstall.
+  - **File Locksmith (Restart Manager)**: Detects which background processes lock stubborn undeletable files and safely terminates non-system lockers (core Windows processes protected).
+  - **Hosts File Manager**: Built-in editor for `%SystemRoot%\System32\drivers\etc\hosts` with automatic `.winoptsuite.bak` backup and one-click restore.
+
 ## [v1.7.2] - 2027-01-01
 ### Improved
 - **Smarter Hardware Auto-Recommendation**: Automatically detects discrete gaming GPUs (NVIDIA GeForce RTX/GTX, AMD Radeon RX, Intel Arc A/B series) paired with >= 16 GB RAM on desktops or gaming laptops and automatically selects **Esports Gaming (`電競效能版`)** mode while preferring the discrete GPU on the Overview GPU card.

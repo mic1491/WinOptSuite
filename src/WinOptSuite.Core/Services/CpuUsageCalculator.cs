@@ -31,6 +31,6 @@ public static class CpuUsageCalculator
 
         ulong busyDelta = totalDelta - idleDelta;
         int percent = (int)Math.Round(busyDelta * 100.0 / totalDelta);
-        return Math.Clamp(percent, 0, 100);
+        return WinOptSuite.Core.CompatMath.Clamp(percent, 0, 100);
     }
 }

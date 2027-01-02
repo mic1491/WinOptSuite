@@ -25,7 +25,7 @@ public static class ElevationHelper
     {
         try
         {
-            string? exePath = Environment.ProcessPath;
+            string? exePath = System.Windows.Forms.Application.ExecutablePath;
             if (string.IsNullOrEmpty(exePath))
             {
                 return false;

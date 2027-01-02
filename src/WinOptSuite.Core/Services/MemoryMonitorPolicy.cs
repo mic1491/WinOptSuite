@@ -15,7 +15,7 @@ public static class MemoryMonitorPolicy
             return false;
         }
 
-        int threshold = Math.Clamp(settings.ThresholdPercent, 50, 98);
+        int threshold = WinOptSuite.Core.CompatMath.Clamp(settings.ThresholdPercent, 50, 98);
         if (usedPercent < threshold)
         {
             return false;
@@ -40,7 +40,7 @@ public static class MemoryMonitorPolicy
             return false;
         }
 
-        int intervalMinutes = Math.Clamp(settings.ScheduledIntervalMinutes, 5, 1440);
+        int intervalMinutes = WinOptSuite.Core.CompatMath.Clamp(settings.ScheduledIntervalMinutes, 5, 1440);
         if (!lastScheduledCleanUtc.HasValue)
         {
             return false;

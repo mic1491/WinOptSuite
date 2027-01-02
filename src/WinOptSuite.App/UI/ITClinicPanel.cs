@@ -28,6 +28,7 @@ public sealed class ITClinicPanel : UserControl
     private Panel _subWinget = null!;
     private Panel _subDriverData = null!;
     private Panel _subSlimming = null!;
+    private Panel _subDiagTools = null!;
     private GroupBox _grpLog = null!;
     private TextBox _txtLog = null!;
 
@@ -39,8 +40,11 @@ public sealed class ITClinicPanel : UserControl
     private GroupBox _grpNet = null!;
     private TextBox _txtPingHost = null!;
     private Button _btnPing = null!;
+    private Button _btnPingBench = null!;
     private Button _btnWifiScan = null!;
     private Button _btnWifiCopy = null!;
+    private Button _btnWifiExport = null!;
+    private Button _btnWifiImport = null!;
     private ListView _lvWifi = null!;
 
     // Sub 2: Winget
@@ -70,6 +74,22 @@ public sealed class ITClinicPanel : UserControl
     private Button _btnSlimBrowser = null!;
     private Button _btnSlimShader = null!;
     private ListView _lvLargeFolders = null!;
+
+    // Sub 5: Crash Diagnostics, File Locksmith & Hosts
+    private GroupBox _grpCrash = null!;
+    private Button _btnCrashScan = null!;
+    private ListView _lvCrashes = null!;
+    private GroupBox _grpFileLock = null!;
+    private TextBox _txtLockFile = null!;
+    private Button _btnLockBrowse = null!;
+    private Button _btnLockScan = null!;
+    private Button _btnLockKill = null!;
+    private ListView _lvLockProcs = null!;
+    private GroupBox _grpHosts = null!;
+    private Button _btnHostsLoad = null!;
+    private Button _btnHostsSave = null!;
+    private Button _btnHostsRestore = null!;
+    private TextBox _txtHosts = null!;
 
     public ITClinicPanel(
         IITClinicService clinic,
@@ -109,7 +129,7 @@ public sealed class ITClinicPanel : UserControl
             Margin = new Padding(0, 0, 0, 8)
         };
 
-        string[] segKeys = { "report", "winget", "driver_data", "slimming" };
+        string[] segKeys = { "report", "winget", "driver_data", "slimming", "diag_tools" };
         foreach (var k in segKeys)
         {
             var sb = new IosButton
@@ -131,11 +151,13 @@ public sealed class ITClinicPanel : UserControl
         _subWinget = CreateSubPage("winget");
         _subDriverData = CreateSubPage("driver_data");
         _subSlimming = CreateSubPage("slimming");
+        _subDiagTools = CreateSubPage("diag_tools");
 
         BuildReportNetSubTab();
         BuildWingetSubTab();
         BuildDriverDataSubTab();
         BuildSlimmingSubTab();
+        BuildDiagToolsSubTab();
 
         foreach (var p in _subPages.Values)
         {
@@ -206,12 +228,16 @@ public sealed class ITClinicPanel : UserControl
         nLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         nLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var nBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        _txtPingHost = new TextBox { Width = 140, Text = "1.1.1.1", Margin = new Padding(0, 4, 6, 0) };
+        var nBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+        _txtPingHost = new TextBox { Width = 120, Text = "1.1.1.1", Margin = new Padding(0, 4, 6, 0) };
         _btnPing = MakeBtn(Color.FromArgb(2, 132, 199));
+        _btnPingBench = MakeBtn(Color.FromArgb(14, 116, 144));
         _btnWifiScan = MakeBtn(Color.FromArgb(71, 85, 105));
         _btnWifiCopy = MakeBtn(Color.FromArgb(22, 163, 74));
+        _btnWifiExport = MakeBtn(Color.FromArgb(217, 119, 6));
+        _btnWifiImport = MakeBtn(Color.FromArgb(124, 58, 237));
         _btnPing.Click += async (_, _) => await RunPingAsync();
+        _btnPingBench.Click += async (_, _) => await RunMultiNodePingAsync();
         _btnWifiScan.Click += async (_, _) => await LoadWifiAsync();
         _btnWifiCopy.Click += (_, _) =>
         {
@@ -225,7 +251,9 @@ public sealed class ITClinicPanel : UserControl
                 }
             }
         };
-        nBar.Controls.AddRange(new Control[] { _txtPingHost, _btnPing, _btnWifiScan, _btnWifiCopy });
+        _btnWifiExport.Click += async (_, _) => await ExportWifiAsync();
+        _btnWifiImport.Click += async (_, _) => await ImportWifiAsync();
+        nBar.Controls.AddRange(new Control[] { _txtPingHost, _btnPing, _btnPingBench, _btnWifiScan, _btnWifiCopy, _btnWifiExport, _btnWifiImport });
         nLayout.Controls.Add(nBar, 0, 0);
 
         _lvWifi = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
@@ -363,12 +391,103 @@ public sealed class ITClinicPanel : UserControl
         _subSlimming.Controls.Add(_grpSlim);
     }
 
+    private void BuildDiagToolsSubTab()
+    {
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2 };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
+
+        // Top-Left + Top-Right span: BSOD / Crash Analyzer
+        _grpCrash = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        var cLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        cLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        cLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
+        _btnCrashScan = MakeBtn(Color.FromArgb(220, 38, 38));
+        _btnCrashScan.Click += async (_, _) => await ScanCrashesAsync();
+        cBar.Controls.Add(_btnCrashScan);
+        cLayout.Controls.Add(cBar, 0, 0);
+
+        _lvCrashes = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvCrashes.Columns.Add("", 125);
+        _lvCrashes.Columns.Add("", 110);
+        _lvCrashes.Columns.Add("", 90);
+        _lvCrashes.Columns.Add("", 460);
+        cLayout.Controls.Add(_lvCrashes, 0, 1);
+        _grpCrash.Controls.Add(cLayout);
+        layout.Controls.Add(_grpCrash, 0, 0);
+        layout.SetColumnSpan(_grpCrash, 2);
+
+        // Bottom-Left: File Locksmith
+        _grpFileLock = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        var fLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        fLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        fLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var fBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+        _txtLockFile = new TextBox { Width = 170, Margin = new Padding(0, 4, 6, 0) };
+        _btnLockBrowse = MakeBtn(Color.FromArgb(71, 85, 105));
+        _btnLockScan = MakeBtn(Color.FromArgb(14, 116, 144));
+        _btnLockKill = MakeBtn(Color.FromArgb(220, 38, 38));
+        _btnLockBrowse.Click += (_, _) =>
+        {
+            using var ofd = new OpenFileDialog { CheckFileExists = true };
+            if (ofd.ShowDialog(this) == DialogResult.OK)
+            {
+                _txtLockFile.Text = ofd.FileName;
+            }
+        };
+        _btnLockScan.Click += async (_, _) => await ScanFileLockAsync();
+        _btnLockKill.Click += async (_, _) => await KillLockingProcessAsync();
+        fBar.Controls.AddRange(new Control[] { _txtLockFile, _btnLockBrowse, _btnLockScan, _btnLockKill });
+        fLayout.Controls.Add(fBar, 0, 0);
+
+        _lvLockProcs = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvLockProcs.Columns.Add("", 65);
+        _lvLockProcs.Columns.Add("", 150);
+        _lvLockProcs.Columns.Add("", 190);
+        fLayout.Controls.Add(_lvLockProcs, 0, 1);
+        _grpFileLock.Controls.Add(fLayout);
+        layout.Controls.Add(_grpFileLock, 0, 1);
+
+        // Bottom-Right: Hosts Editor
+        _grpHosts = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        var hLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        hLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        hLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var hBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+        _btnHostsLoad = MakeBtn(Color.FromArgb(71, 85, 105));
+        _btnHostsSave = MakeBtn(Color.FromArgb(22, 163, 74));
+        _btnHostsRestore = MakeBtn(Color.FromArgb(217, 119, 6));
+        _btnHostsLoad.Click += async (_, _) => await LoadHostsAsync();
+        _btnHostsSave.Click += async (_, _) => await SaveHostsAsync();
+        _btnHostsRestore.Click += async (_, _) => await RestoreHostsAsync();
+        hBar.Controls.AddRange(new Control[] { _btnHostsLoad, _btnHostsSave, _btnHostsRestore });
+        hLayout.Controls.Add(hBar, 0, 0);
+
+        _txtHosts = new TextBox
+        {
+            Dock = DockStyle.Fill,
+            Multiline = true,
+            ScrollBars = ScrollBars.Both,
+            WordWrap = false,
+            Font = new Font("Consolas", 8.5f)
+        };
+        hLayout.Controls.Add(_txtHosts, 0, 1);
+        _grpHosts.Controls.Add(hLayout);
+        layout.Controls.Add(_grpHosts, 1, 1);
+
+        _subDiagTools.Controls.Add(layout);
+    }
+
     public void ApplyLocalization()
     {
         _segButtons["report"].Text = _loc.T("clinic.sub_report");
         _segButtons["winget"].Text = _loc.T("clinic.sub_winget");
         _segButtons["driver_data"].Text = _loc.T("clinic.sub_driver_data");
         _segButtons["slimming"].Text = _loc.T("clinic.sub_slimming");
+        _segButtons["diag_tools"].Text = _loc.T("clinic.sub_diag_tools");
         foreach (var b in _segButtons.Values) b.Invalidate();
         _grpLog.Text = _loc.T("clinic.log_title");
 
@@ -379,8 +498,11 @@ public sealed class ITClinicPanel : UserControl
 
         _grpNet.Text = _loc.T("clinic.net_group");
         _btnPing.Text = _loc.T("clinic.ping_btn");
+        _btnPingBench.Text = _loc.T("clinic.ping_bench_btn");
         _btnWifiScan.Text = _loc.T("clinic.wifi_btn");
         _btnWifiCopy.Text = _loc.T("clinic.wifi_copy_btn");
+        _btnWifiExport.Text = _loc.T("clinic.wifi_export_btn");
+        _btnWifiImport.Text = _loc.T("clinic.wifi_import_btn");
         _lvWifi.Columns[0].Text = _loc.T("clinic.wifi_col_ssid");
         _lvWifi.Columns[1].Text = _loc.T("clinic.wifi_col_sec");
         _lvWifi.Columns[2].Text = _loc.T("clinic.wifi_col_pwd");
@@ -419,6 +541,26 @@ public sealed class ITClinicPanel : UserControl
         _btnSlimShader.Text = _loc.T("clinic.slim_shader_btn");
         _lvLargeFolders.Columns[0].Text = _loc.T("clinic.slim_col_path");
         _lvLargeFolders.Columns[1].Text = _loc.T("clinic.slim_col_size");
+
+        _grpCrash.Text = _loc.T("clinic.crash_group");
+        _btnCrashScan.Text = _loc.T("clinic.crash_scan_btn");
+        _lvCrashes.Columns[0].Text = _loc.T("clinic.crash_col_time");
+        _lvCrashes.Columns[1].Text = _loc.T("clinic.crash_col_src");
+        _lvCrashes.Columns[2].Text = _loc.T("clinic.crash_col_code");
+        _lvCrashes.Columns[3].Text = _loc.T("clinic.crash_col_diag");
+
+        _grpFileLock.Text = _loc.T("clinic.lock_group");
+        _btnLockBrowse.Text = _loc.T("clinic.lock_browse_btn");
+        _btnLockScan.Text = _loc.T("clinic.lock_scan_btn");
+        _btnLockKill.Text = _loc.T("clinic.lock_kill_btn");
+        _lvLockProcs.Columns[0].Text = "PID";
+        _lvLockProcs.Columns[1].Text = _loc.T("clinic.lock_col_proc");
+        _lvLockProcs.Columns[2].Text = _loc.T("clinic.lock_col_desc");
+
+        _grpHosts.Text = _loc.T("clinic.hosts_group");
+        _btnHostsLoad.Text = _loc.T("clinic.hosts_load_btn");
+        _btnHostsSave.Text = _loc.T("clinic.hosts_save_btn");
+        _btnHostsRestore.Text = _loc.T("clinic.hosts_restore_btn");
     }
 
     public async Task OnTabActivatedAsync()
@@ -449,7 +591,7 @@ public sealed class ITClinicPanel : UserControl
             };
             if (sfd.ShowDialog(this) != DialogResult.OK) return;
 
-            await File.WriteAllTextAsync(sfd.FileName, html);
+            File.WriteAllText(sfd.FileName, html);
             AppendLog($"[Report] ✓ Saved: {sfd.FileName}");
             Process.Start(new ProcessStartInfo { FileName = sfd.FileName, UseShellExecute = true });
         }
@@ -509,7 +651,7 @@ public sealed class ITClinicPanel : UserControl
     private async Task BackupDriversAsync()
     {
         if (!EnsureAdmin()) return;
-        using var fbd = new FolderBrowserDialog { UseDescriptionForTitle = true, Description = _loc.T("clinic.driver_backup_btn") };
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.driver_backup_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         string target = Path.Combine(fbd.SelectedPath, $"DriversBackup_{Environment.MachineName}_{DateTime.Now:yyyyMMdd}");
@@ -519,7 +661,7 @@ public sealed class ITClinicPanel : UserControl
     private async Task RestoreDriversAsync()
     {
         if (!EnsureAdmin()) return;
-        using var fbd = new FolderBrowserDialog { UseDescriptionForTitle = true, Description = _loc.T("clinic.driver_restore_btn") };
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.driver_restore_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         await RunActionAsync(true, p => _clinic.RestoreDriversAsync(fbd.SelectedPath, p));
@@ -588,7 +730,7 @@ public sealed class ITClinicPanel : UserControl
             .ToList();
         if (kinds.Count == 0) return;
 
-        using var fbd = new FolderBrowserDialog { UseDescriptionForTitle = true, Description = _loc.T("clinic.folder_backup_btn") };
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.folder_backup_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         string dest = Path.Combine(fbd.SelectedPath, $"UserBackup_{Environment.UserName}_{DateTime.Now:yyyyMMdd}");
@@ -599,7 +741,7 @@ public sealed class ITClinicPanel : UserControl
     {
         if (_lvFolders.SelectedItems.Count == 0 || _lvFolders.SelectedItems[0].Tag is not UserFolderInfo info) return;
 
-        using var fbd = new FolderBrowserDialog { UseDescriptionForTitle = true, Description = _loc.T("clinic.folder_relocate_btn") };
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.folder_relocate_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         string targetPath = Path.Combine(fbd.SelectedPath, info.Kind.ToString());
@@ -638,6 +780,171 @@ public sealed class ITClinicPanel : UserControl
         finally
         {
             _isBusy = false;
+        }
+    }
+
+    private async Task RunMultiNodePingAsync()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            AppendLog("[Ping Benchmark] Testing 5 major DNS / network nodes concurrently...");
+            var results = await _clinic.RunMultiNodePingBenchmarkAsync();
+            foreach (var r in results)
+            {
+                if (r.Result.Received == 0)
+                {
+                    AppendLog($"  ✗ {r.Label} ({r.Host}) — 100% loss ({r.Result.ErrorMessage})");
+                }
+                else
+                {
+                    int loss = (int)Math.Round((r.Result.Sent - r.Result.Received) * 100.0 / r.Result.Sent);
+                    AppendLog($"  ✓ {r.Label} ({r.Host}) — Avg {r.Result.AvgMs} ms (Min {r.Result.MinMs} / Max {r.Result.MaxMs} ms, Loss {loss}%)");
+                }
+            }
+
+            var best = results.FirstOrDefault(x => x.Result.Received > 0);
+            if (best is not null)
+            {
+                AppendLog($"[Ping Benchmark] ★ Fastest node: {best.Label} ({best.Host}) — {best.Result.AvgMs} ms");
+            }
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ExportWifiAsync()
+    {
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.wifi_export_btn") };
+        if (fbd.ShowDialog(this) != DialogResult.OK) return;
+        string dest = Path.Combine(fbd.SelectedPath, $"WiFiBackup_{DateTime.Now:yyyyMMdd}");
+        await RunActionAsync(false, p => _clinic.ExportWifiProfilesAsync(dest, p));
+    }
+
+    private async Task ImportWifiAsync()
+    {
+        using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.wifi_import_btn") };
+        if (fbd.ShowDialog(this) != DialogResult.OK) return;
+        await RunActionAsync(true, p => _clinic.ImportWifiProfilesAsync(fbd.SelectedPath, p));
+        await LoadWifiAsync();
+    }
+
+    private async Task ScanCrashesAsync()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        try
+        {
+            AppendLog("[Crash Diag] Scanning last 30 days of Minidump & System Event Log (BSOD / Kernel-Power 41 / WHEA)...");
+            var items = await _clinic.AnalyzeRecentCrashesAsync(30);
+            _lvCrashes.BeginUpdate();
+            _lvCrashes.Items.Clear();
+            foreach (var c in items)
+            {
+                var lvi = new ListViewItem(c.TimeLocal.ToString("yyyy-MM-dd HH:mm"));
+                lvi.SubItems.Add(c.Category);
+                lvi.SubItems.Add(c.Code);
+                lvi.SubItems.Add(c.PlainDiagnosis);
+                _lvCrashes.Items.Add(lvi);
+            }
+            _lvCrashes.EndUpdate();
+            AppendLog(items.Count == 0
+                ? "[Crash Diag] ✓ No BSOD / Kernel-Power 41 / WHEA crashes found in the last 30 days."
+                : $"[Crash Diag] Found {items.Count} crash / critical event(s) in the last 30 days.");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task ScanFileLockAsync()
+    {
+        if (_isBusy) return;
+        string path = _txtLockFile.Text.Trim();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            AppendLog("[File Locksmith] Please select an existing file first.");
+            return;
+        }
+
+        _isBusy = true;
+        try
+        {
+            var procs = await _clinic.FindLockingProcessesAsync(path);
+            _lvLockProcs.BeginUpdate();
+            _lvLockProcs.Items.Clear();
+            foreach (var p in procs)
+            {
+                var lvi = new ListViewItem(p.ProcessId.ToString()) { Tag = p };
+                lvi.SubItems.Add(p.ProcessName + (p.IsSystemProtected ? " [Protected]" : ""));
+                lvi.SubItems.Add(p.Description);
+                _lvLockProcs.Items.Add(lvi);
+            }
+            _lvLockProcs.EndUpdate();
+            AppendLog(procs.Count == 0
+                ? $"[File Locksmith] No locking processes found for {Path.GetFileName(path)}."
+                : $"[File Locksmith] Found {procs.Count} process(es) locking {Path.GetFileName(path)}.");
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task KillLockingProcessAsync()
+    {
+        if (_lvLockProcs.SelectedItems.Count == 0 || _lvLockProcs.SelectedItems[0].Tag is not FileLockProcessInfo info)
+        {
+            return;
+        }
+
+        if (info.IsSystemProtected)
+        {
+            AppendLog($"[File Locksmith] ✗ Protected Windows system process cannot be terminated: {info.ProcessName}");
+            return;
+        }
+
+        var (ok, summary) = await _clinic.TerminateLockingProcessAsync(info.ProcessId);
+        AppendLog($"[File Locksmith] {(ok ? "✓" : "✗")} {summary}");
+        if (ok)
+        {
+            await ScanFileLockAsync();
+        }
+    }
+
+    private async Task LoadHostsAsync()
+    {
+        var (ok, content, path) = await _clinic.ReadHostsFileAsync();
+        if (ok)
+        {
+            _txtHosts.Text = content;
+            AppendLog($"[Hosts] Loaded {path}");
+        }
+        else
+        {
+            AppendLog($"[Hosts] ✗ {content}");
+        }
+    }
+
+    private async Task SaveHostsAsync()
+    {
+        if (!EnsureAdmin()) return;
+        var (ok, summary) = await _clinic.SaveHostsFileAsync(_txtHosts.Text);
+        AppendLog($"[Hosts] {(ok ? "✓" : "✗")} {summary}");
+    }
+
+    private async Task RestoreHostsAsync()
+    {
+        if (!EnsureAdmin()) return;
+        var (ok, summary) = await _clinic.RestoreHostsBackupAsync();
+        AppendLog($"[Hosts] {(ok ? "✓" : "✗")} {summary}");
+        if (ok)
+        {
+            await LoadHostsAsync();
         }
     }
 

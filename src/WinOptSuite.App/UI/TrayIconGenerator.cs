@@ -29,7 +29,7 @@ public sealed class TrayIconGenerator : IDisposable
 
     public Icon GetRamIcon(int ramPercent, bool showLabel)
     {
-        int clamped = Math.Clamp(ramPercent, 0, 99);
+        int clamped = WinOptSuite.Core.CompatMath.Clamp(ramPercent, 0, 99);
         if (_ramIcon is not null && clamped == _lastRamPercent && showLabel == _lastRamLabeled)
         {
             return _ramIcon;
@@ -47,7 +47,7 @@ public sealed class TrayIconGenerator : IDisposable
 
     public Icon GetCpuIcon(int cpuPercent)
     {
-        int clamped = Math.Clamp(cpuPercent, 0, 99);
+        int clamped = WinOptSuite.Core.CompatMath.Clamp(cpuPercent, 0, 99);
         if (_cpuIcon is not null && clamped == _lastCpuPercent)
         {
             return _cpuIcon;
@@ -64,8 +64,8 @@ public sealed class TrayIconGenerator : IDisposable
 
     public Icon GetStackedCpuRamIcon(int cpuPercent, int ramPercent)
     {
-        int c = Math.Clamp(cpuPercent, 0, 99);
-        int r = Math.Clamp(ramPercent, 0, 99);
+        int c = WinOptSuite.Core.CompatMath.Clamp(cpuPercent, 0, 99);
+        int r = WinOptSuite.Core.CompatMath.Clamp(ramPercent, 0, 99);
         if (_stackedIcon is not null && c == _lastStackedCpu && r == _lastStackedRam)
         {
             return _stackedIcon;

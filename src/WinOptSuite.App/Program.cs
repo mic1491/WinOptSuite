@@ -62,8 +62,8 @@ internal static class Program
             return;
         }
 
-        ApplicationConfiguration.Initialize();
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
 
         var memoryCleaner = new WindowsMemoryCleaner(hardwareDetector);
         var startupManager = new WindowsStartupManager();
@@ -117,7 +117,7 @@ internal static class Program
 
         if (!string.IsNullOrWhiteSpace(cli.ImportProfilePath) && File.Exists(cli.ImportProfilePath))
         {
-            var imported = ProfileSerializer.Deserialize(await File.ReadAllTextAsync(cli.ImportProfilePath));
+            var imported = ProfileSerializer.Deserialize(File.ReadAllText(cli.ImportProfilePath));
             if (imported is not null)
             {
                 mode = imported.Mode;

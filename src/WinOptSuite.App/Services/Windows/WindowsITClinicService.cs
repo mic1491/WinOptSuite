@@ -522,7 +522,7 @@ public sealed class WindowsITClinicService : IITClinicService
         CancellationToken cancellationToken = default)
     {
         string target = string.IsNullOrWhiteSpace(host) ? "1.1.1.1" : host.Trim();
-        int sent = Math.Clamp(count, 1, 10);
+        int sent = WinOptSuite.Core.CompatMath.Clamp(count, 1, 10);
         int received = 0;
         long min = long.MaxValue, max = 0, sum = 0;
 
@@ -616,6 +616,370 @@ public sealed class WindowsITClinicService : IITClinicService
 
         return results;
     }
+
+    public async Task<IReadOnlyList<PingNodeBenchmark>> RunMultiNodePingBenchmarkAsync(CancellationToken cancellationToken = default)
+    {
+        var nodes = new (string Label, string Host)[]
+        {
+            ("中華電信 HiNet DNS", "168.95.1.1"),
+            ("Cloudflare DNS", "1.1.1.1"),
+            ("Google DNS", "8.8.8.8"),
+            ("Quad9 DNS", "9.9.9.9"),
+            ("OpenDNS", "208.67.222.222")
+        };
+
+        var tasks = nodes.Select(async n =>
+        {
+            var res = await RunPingTestAsync(n.Host, count: 4, cancellationToken);
+            return new PingNodeBenchmark(n.Label, n.Host, res);
+        });
+
+        var list = await Task.WhenAll(tasks);
+        return list
+            .OrderBy(x => x.Result.Received == 0 ? long.MaxValue : x.Result.AvgMs)
+            .ToList();
+    }
+
+    public async Task<(bool Succeeded, string Summary)> ExportWifiProfilesAsync(
+        string destinationFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(destinationFolder))
+        {
+            return (false, "Destination folder is empty.");
+        }
+
+        try
+        {
+            Directory.CreateDirectory(destinationFolder);
+            progress?.Report($"[Wi-Fi] Exporting saved Wi-Fi profiles (with keys) to {destinationFolder}...");
+            var (code, output) = await RunHiddenCaptureAsync(
+                "netsh.exe",
+                $"wlan export profile folder=\"{destinationFolder}\" key=clear",
+                cancellationToken);
+
+            int xmlCount = Directory.GetFiles(destinationFolder, "*.xml").Length;
+            if (code == 0 || xmlCount > 0)
+            {
+                progress?.Report($"[Wi-Fi] Exported {xmlCount} profile(s).");
+                return (true, $"Exported {xmlCount} Wi-Fi profile(s) to {destinationFolder}.");
+            }
+
+            return (false, string.IsNullOrWhiteSpace(output) ? "No Wi-Fi profiles exported." : output.Trim());
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public async Task<(bool Succeeded, string Summary)> ImportWifiProfilesAsync(
+        string sourceFolder,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourceFolder) || !Directory.Exists(sourceFolder))
+        {
+            return (false, "Source folder does not exist.");
+        }
+
+        try
+        {
+            var xmlFiles = Directory.GetFiles(sourceFolder, "*.xml", SearchOption.TopDirectoryOnly);
+            if (xmlFiles.Length == 0)
+            {
+                return (false, "No Wi-Fi XML profile files found in selected folder.");
+            }
+
+            int ok = 0;
+            foreach (var file in xmlFiles)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var (code, _) = await RunHiddenCaptureAsync(
+                    "netsh.exe",
+                    $"wlan add profile filename=\"{file}\" user=all",
+                    cancellationToken);
+                if (code == 0)
+                {
+                    ok++;
+                    progress?.Report($"[Wi-Fi] Imported {Path.GetFileName(file)}");
+                }
+            }
+
+            return (ok > 0, $"Imported {ok}/{xmlFiles.Length} Wi-Fi profile(s).");
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public Task<IReadOnlyList<CrashDiagnosticEntry>> AnalyzeRecentCrashesAsync(
+        int days = 30,
+        CancellationToken cancellationToken = default) =>
+        Task.Run<IReadOnlyList<CrashDiagnosticEntry>>(() =>
+        {
+            var list = new List<CrashDiagnosticEntry>();
+            var cutoff = DateTime.Now.AddDays(-Math.Max(1, days));
+
+            // 1. Scan Minidump files
+            try
+            {
+                string dumpDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Minidump");
+                if (Directory.Exists(dumpDir))
+                {
+                    foreach (var fi in new DirectoryInfo(dumpDir).GetFiles("*.dmp").OrderByDescending(f => f.LastWriteTime).Take(10))
+                    {
+                        if (fi.LastWriteTime < cutoff) continue;
+                        list.Add(new CrashDiagnosticEntry(
+                            fi.LastWriteTime,
+                            "Minidump",
+                            "BSOD .dmp",
+                            "偵測到藍屏傾印檔（Minidump）：系統近期曾發生藍屏重啟，請對照下方 BugCheck 代碼或更新顯卡／晶片組驅動。",
+                            $"{fi.Name} ({fi.Length / 1024.0:F0} KB)"));
+                    }
+                }
+            }
+            catch { }
+
+            // 2. Scan Windows System EventLog (Kernel-Power 41, BugCheck 1001, WHEA-Logger 18/19)
+            try
+            {
+                using var log = new EventLog("System");
+                int scanned = 0;
+                for (int i = log.Entries.Count - 1; i >= 0 && scanned < 2500 && list.Count < 35; i--)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    scanned++;
+                    var entry = log.Entries[i];
+                    if (entry.TimeGenerated < cutoff) break;
+
+                    int eid = (int)(entry.InstanceId & 0xFFFF);
+                    string src = entry.Source ?? "";
+                    bool isTarget =
+                        (eid == 41 && src.IndexOf("Kernel-Power", StringComparison.OrdinalIgnoreCase) >= 0) ||
+                        (eid == 1001 && (src.IndexOf("BugCheck", StringComparison.OrdinalIgnoreCase) >= 0 || src.IndexOf("WER", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                        ((eid == 18 || eid == 19) && src.IndexOf("WHEA", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                    if (!isTarget) continue;
+
+                    string msg = (entry.Message ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+                    string code = eid == 41 ? "Event 41"
+                        : src.IndexOf("WHEA", StringComparison.OrdinalIgnoreCase) >= 0 ? $"WHEA {eid}"
+                        : CrashDiagnosticsAdvisor.ExtractBugCheckCode(msg);
+
+                    string diagnosis = CrashDiagnosticsAdvisor.DiagnoseEvent(src, eid, msg);
+                    string snippet = msg.Length > 180 ? msg.Substring(0, 180) + "..." : msg;
+                    list.Add(new CrashDiagnosticEntry(entry.TimeGenerated, src, code, diagnosis, snippet));
+                }
+            }
+            catch { }
+
+            return list.OrderByDescending(x => x.TimeLocal).ToList();
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<FileLockProcessInfo>> FindLockingProcessesAsync(
+        string filePath,
+        CancellationToken cancellationToken = default) =>
+        Task.Run<IReadOnlyList<FileLockProcessInfo>>(() =>
+        {
+            var results = new List<FileLockProcessInfo>();
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            {
+                return results;
+            }
+
+            uint sessionHandle = 0;
+            string sessionKey = Guid.NewGuid().ToString("N");
+            int res = RmStartSession(out sessionHandle, 0, sessionKey);
+            if (res != 0)
+            {
+                return results;
+            }
+
+            try
+            {
+                string[] resources = { filePath };
+                res = RmRegisterResources(sessionHandle, (uint)resources.Length, resources, 0, null, 0, null);
+                if (res != 0)
+                {
+                    return results;
+                }
+
+                uint pnProcInfoNeeded = 0;
+                uint pnProcInfo = 0;
+                uint lpdwRebootReasons = 0;
+
+                res = RmGetList(sessionHandle, out pnProcInfoNeeded, ref pnProcInfo, null, ref lpdwRebootReasons);
+                if (res == ErrorMoreData && pnProcInfoNeeded > 0)
+                {
+                    var processInfo = new RM_PROCESS_INFO[pnProcInfoNeeded];
+                    pnProcInfo = pnProcInfoNeeded;
+                    res = RmGetList(sessionHandle, out pnProcInfoNeeded, ref pnProcInfo, processInfo, ref lpdwRebootReasons);
+                    if (res == 0)
+                    {
+                        for (int i = 0; i < pnProcInfo; i++)
+                        {
+                            int pid = processInfo[i].Process.dwProcessId;
+                            string name = processInfo[i].strAppName ?? "";
+                            try
+                            {
+                                using var p = Process.GetProcessById(pid);
+                                if (!string.IsNullOrWhiteSpace(p.ProcessName))
+                                {
+                                    name = p.ProcessName;
+                                }
+                            }
+                            catch { }
+
+                            bool isProtected = CrashDiagnosticsAdvisor.IsProtectedSystemProcess(name);
+                            results.Add(new FileLockProcessInfo(pid, name, processInfo[i].strAppName ?? name, isProtected));
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                RmEndSession(sessionHandle);
+            }
+
+            return results;
+        }, cancellationToken);
+
+    public Task<(bool Succeeded, string Summary)> TerminateLockingProcessAsync(
+        int processId,
+        CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(processId);
+                if (CrashDiagnosticsAdvisor.IsProtectedSystemProcess(proc.ProcessName))
+                {
+                    return (false, $"Refused to terminate protected system process: {proc.ProcessName} (PID {processId}).");
+                }
+
+                string pName = proc.ProcessName;
+                proc.Kill();
+                proc.WaitForExit(3000);
+                return (true, $"Terminated locking process: {pName} (PID {processId}).");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Failed to terminate PID {processId}: {ex.Message}");
+            }
+        }, cancellationToken);
+
+    private static string GetHostsFilePath() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "drivers", "etc", "hosts");
+
+    public Task<(bool Succeeded, string Content, string HostsPath)> ReadHostsFileAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            string path = GetHostsFilePath();
+            try
+            {
+                string text = File.Exists(path) ? File.ReadAllText(path) : "";
+                return (true, text, path);
+            }
+            catch (Exception ex)
+            {
+                return (false, ex.Message, path);
+            }
+        }, cancellationToken);
+
+    public Task<(bool Succeeded, string Summary)> SaveHostsFileAsync(string content, CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            string path = GetHostsFilePath();
+            string backupPath = path + ".winoptsuite.bak";
+            try
+            {
+                if (File.Exists(path) && !File.Exists(backupPath))
+                {
+                    File.Copy(path, backupPath, overwrite: false);
+                }
+
+                File.WriteAllText(path, content ?? "");
+                return (true, $"Saved hosts file ({path}). Backup kept at {backupPath}.");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Failed to save hosts file (Admin required): {ex.Message}");
+            }
+        }, cancellationToken);
+
+    public Task<(bool Succeeded, string Summary)> RestoreHostsBackupAsync(CancellationToken cancellationToken = default) =>
+        Task.Run(() =>
+        {
+            string path = GetHostsFilePath();
+            string backupPath = path + ".winoptsuite.bak";
+            try
+            {
+                if (!File.Exists(backupPath))
+                {
+                    return (false, "No WinOptSuite hosts backup found.");
+                }
+
+                File.Copy(backupPath, path, overwrite: true);
+                return (true, $"Restored hosts file from {backupPath}.");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Failed to restore hosts backup: {ex.Message}");
+            }
+        }, cancellationToken);
+
+    private const int ErrorMoreData = 234;
+    private const int CchRmMaxAppName = 255;
+    private const int CchRmMaxSvcName = 63;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RM_UNIQUE_PROCESS
+    {
+        public int dwProcessId;
+        public System.Runtime.InteropServices.ComTypes.FILETIME ProcessStartTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct RM_PROCESS_INFO
+    {
+        public RM_UNIQUE_PROCESS Process;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = CchRmMaxAppName + 1)]
+        public string strAppName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = CchRmMaxSvcName + 1)]
+        public string strServiceShortName;
+        public int ApplicationType;
+        public uint AppStatus;
+        public uint TSSessionId;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool bRestartable;
+    }
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmStartSession(out uint pSessionHandle, int dwSessionFlags, string strSessionKey);
+
+    [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+    private static extern int RmRegisterResources(
+        uint pSessionHandle,
+        uint nFiles,
+        string[]? rgsFilenames,
+        uint nApplications,
+        RM_UNIQUE_PROCESS[]? rgApplications,
+        uint nServices,
+        string[]? rgsServiceNames);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmGetList(
+        uint dwSessionHandle,
+        out uint pnProcInfoNeeded,
+        ref uint pnProcInfo,
+        [In, Out] RM_PROCESS_INFO[]? rgAffectedApps,
+        ref uint lpdwRebootReasons);
+
+    [DllImport("rstrtmgr.dll")]
+    private static extern int RmEndSession(uint pSessionHandle);
 
     private static string GetSpecialFolderPath(UserFolderKind kind) => kind switch
     {
@@ -795,7 +1159,7 @@ public sealed class WindowsITClinicService : IITClinicService
                 while (!proc.StandardOutput.EndOfStream)
                 {
                     string? line = await proc.StandardOutput.ReadLineAsync(ct);
-                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line.Trim());
+                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line!.Trim());
                 }
             }, ct);
 
@@ -804,7 +1168,7 @@ public sealed class WindowsITClinicService : IITClinicService
                 while (!proc.StandardError.EndOfStream)
                 {
                     string? line = await proc.StandardError.ReadLineAsync(ct);
-                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line.Trim());
+                    if (!string.IsNullOrWhiteSpace(line)) progress?.Report(line!.Trim());
                 }
             }, ct);
 

@@ -25,7 +25,8 @@ internal static class JsonDefaults
         string tempPath = path + ".tmp";
         string json = JsonSerializer.Serialize(data, Options);
         File.WriteAllText(tempPath, json);
-        File.Move(tempPath, path, overwrite: true);
+        if (File.Exists(path)) File.Delete(path);
+        File.Move(tempPath, path);
     }
 }
 

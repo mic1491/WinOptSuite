@@ -74,7 +74,7 @@ public sealed class WindowsAutostartTaskService : IAutostartTaskService
         string tempXml = Path.Combine(Path.GetTempPath(), $"WinOptSuiteTask_{Guid.NewGuid():N}.xml");
         try
         {
-            await File.WriteAllTextAsync(tempXml, xml, System.Text.Encoding.Unicode, cancellationToken);
+            File.WriteAllText(tempXml, xml, System.Text.Encoding.Unicode);
             var res = await HiddenProcessRunner.RunAsync("schtasks.exe", $"/Create /TN \"{TaskName}\" /XML \"{tempXml}\" /F", timeoutMs: 10000, cancellationToken: cancellationToken);
             return res.ExitCode == 0;
         }

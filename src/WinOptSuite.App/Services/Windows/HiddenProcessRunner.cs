@@ -49,7 +49,7 @@ public static class HiddenProcessRunner
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill();
             }
             catch
             {

@@ -176,7 +176,7 @@ public static class DriverStoreParser
             else if (key.Contains("driver version") || key.Contains("驅動程式版本") || key.Contains("ドライバー バージョン"))
             {
                 // Format: "05/12/2026 32.0.15.6614"
-                string[] parts = val.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                string[] parts = val.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
                 if (parts.Length >= 2)
                 {
                     if (DateTime.TryParse(parts[0], CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))

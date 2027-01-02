@@ -565,7 +565,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             try
             {
-                await using var server = new NamedPipeServerStream(
+                using var server = new NamedPipeServerStream(
                     PipeName,
                     PipeDirection.In,
                     1,

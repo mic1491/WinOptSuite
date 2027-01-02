@@ -25,7 +25,7 @@ public static class UpdateManifestParser
         if (string.IsNullOrWhiteSpace(raw)) return false;
 
         string cleaned = raw.Trim();
-        if (cleaned.StartsWith('v') || cleaned.StartsWith('V'))
+        if (cleaned.StartsWith("v", StringComparison.OrdinalIgnoreCase))
         {
             cleaned = cleaned[1..];
         }
@@ -35,7 +35,7 @@ public static class UpdateManifestParser
         int plusIdx = cleaned.IndexOf('+');
         if (plusIdx >= 0) cleaned = cleaned[..plusIdx];
 
-        string[] parts = cleaned.Split('.', StringSplitOptions.RemoveEmptyEntries);
+        string[] parts = cleaned.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2 || parts.Length > 4) return false;
 
         int[] nums = new int[3];
@@ -101,7 +101,7 @@ public static class UpdateManifestParser
             return null;
         }
 
-        foreach (var rawLine in sha256SumsContent.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var rawLine in sha256SumsContent.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
         {
             string line = rawLine.Trim();
             if (string.IsNullOrEmpty(line)) continue;

@@ -7,7 +7,7 @@ public static class AppxCatalog
     /// <summary>
     /// Protected core packages that must never be offered for removal.
     /// </summary>
-    public static readonly IReadOnlySet<string> ProtectedPrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    public static readonly ISet<string> ProtectedPrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "Microsoft.WindowsStore",
         "Microsoft.DesktopAppInstaller",
