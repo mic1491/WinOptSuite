@@ -147,8 +147,27 @@ public sealed class IosButton : Button
         FlatAppearance.BorderSize = 0;
         Cursor = Cursors.Hand;
         AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(12, 5, 12, 5);
         Margin = new Padding(0, 0, 8, 4);
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        if (!AutoSize)
+        {
+            return Size;
+        }
+
+        var textSize = TextRenderer.MeasureText(
+            string.IsNullOrEmpty(Text) ? " " : Text,
+            Font,
+            new Size(int.MaxValue, int.MaxValue),
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+
+        int w = textSize.Width + Padding.Horizontal + 10;
+        int h = Math.Max(30, textSize.Height + Padding.Vertical + 4);
+        return new Size(Math.Max(MinimumSize.Width, w), Math.Max(MinimumSize.Height, h));
     }
 
     protected override void OnMouseEnter(EventArgs e) { _isHovered = true; Invalidate(); base.OnMouseEnter(e); }
@@ -171,12 +190,13 @@ public sealed class IosButton : Button
         using var brush = new SolidBrush(baseColor);
         g.FillPath(brush, path);
 
+        var textRect = new Rectangle(4, 0, Math.Max(1, Width - 8), Height);
         TextRenderer.DrawText(
             g,
             Text,
             Font,
-            rect,
+            textRect,
             Enabled ? PillForeColor : Color.FromArgb(229, 229, 234),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 }

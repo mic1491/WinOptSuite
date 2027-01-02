@@ -124,9 +124,10 @@ public sealed class ITClinicPanel : UserControl
             Tag = "segment_track",
             Dock = DockStyle.Top,
             AutoSize = true,
+            WrapContents = true,
             BackColor = IosPalette.SegmentTrack(false),
             Padding = new Padding(4),
-            Margin = new Padding(0, 0, 0, 8)
+            Margin = new Padding(0, 0, 0, 6)
         };
 
         string[] segKeys = { "report", "winget", "driver_data", "slimming", "diag_tools" };
@@ -136,8 +137,8 @@ public sealed class ITClinicPanel : UserControl
             {
                 CornerRadius = 8,
                 Height = 30,
-                Padding = new Padding(14, 4, 14, 4),
-                Margin = new Padding(2, 0, 2, 0)
+                Padding = new Padding(10, 4, 10, 4),
+                Margin = new Padding(2, 2, 2, 2)
             };
             string captured = k;
             sb.Click += (_, _) => SwitchSubPage(captured);

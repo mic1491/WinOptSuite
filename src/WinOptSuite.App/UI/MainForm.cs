@@ -355,11 +355,18 @@ public sealed class MainForm : Form
     private void BuildLayout()
     {
         Text = $"WinOptSuite {GetVersionTag()} — {DeveloperCredit}";
-        Size = new Size(1180, 790);
-        MinimumSize = new Size(980, 680);
+        Size = new Size(1280, 820);
+        MinimumSize = new Size(1020, 680);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = IosPalette.Canvas(_settings.DarkMode);
         AutoScaleMode = AutoScaleMode.Dpi;
+        Load += (_, _) =>
+        {
+            var wa = Screen.FromControl(this).WorkingArea;
+            if (Width > wa.Width - 24) Width = Math.Max(MinimumSize.Width, wa.Width - 24);
+            if (Height > wa.Height - 24) Height = Math.Max(MinimumSize.Height, wa.Height - 24);
+            CenterToScreen();
+        };
         try
         {
             if (!string.IsNullOrEmpty(Application.ExecutablePath))
@@ -559,6 +566,14 @@ public sealed class MainForm : Form
         footerStack.Controls.AddRange(new Control[] { _btnRelaunchAdmin, _btnCheckUpdate, _btnThemeToggle, langRow });
         sidebarLayout.Controls.Add(footerStack, 0, 2);
         sidebar.Controls.Add(sidebarLayout);
+        sidebar.SizeChanged += (_, _) =>
+        {
+            int btnW = Math.Max(140, sidebar.ClientSize.Width - sidebar.Padding.Horizontal - 6);
+            foreach (var nb in _navButtons.Values) nb.Width = btnW;
+            _btnRelaunchAdmin.Width = btnW;
+            _btnCheckUpdate.Width = btnW;
+            _btnThemeToggle.Width = btnW;
+        };
         splitRoot.Controls.Add(sidebar, 0, 0);
 
         // === 1px HAIRLINE DIVIDER ===
@@ -571,14 +586,14 @@ public sealed class MainForm : Form
             Dock = DockStyle.Fill,
             ColumnCount = 1,
             RowCount = 3,
-            Padding = new Padding(18, 14, 18, 12)
+            Padding = new Padding(16, 12, 16, 10)
         };
         rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Top page title bar
         rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Status banners
         rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Active page host
 
         // Top page header bar (iOS Settings style)
-        var topBar = new Panel { Tag = "topbar", Dock = DockStyle.Top, Height = 40, Margin = new Padding(0, 0, 0, 6) };
+        var topBar = new Panel { Tag = "topbar", Dock = DockStyle.Top, Height = 40, Margin = new Padding(0, 0, 0, 4) };
         _lblPageTitle = new Label
         {
             Dock = DockStyle.Left,
@@ -600,8 +615,8 @@ public sealed class MainForm : Form
         topBar.Controls.Add(_btnRefreshHw);
         rightRoot.Controls.Add(topBar, 0, 0);
 
-        // Banners
-        var bannerStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 8) };
+        // Banners (dynamically wrap to right pane width; Recommend/CPU banners only show on Overview)
+        var bannerStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 6) };
         _lblRecommendBanner = CreateBannerLabel(Color.FromArgb(229, 243, 255), Color.FromArgb(0, 95, 196));
         _lblCpuAdvisory = CreateBannerLabel(Color.FromArgb(232, 248, 238), Color.FromArgb(20, 118, 56));
         _lblAdminWarnBanner = CreateBannerLabel(Color.FromArgb(255, 244, 224), Color.FromArgb(166, 94, 0));
@@ -610,6 +625,14 @@ public sealed class MainForm : Form
         bannerStack.Controls.Add(_lblCpuAdvisory, 0, 1);
         bannerStack.Controls.Add(_lblAdminWarnBanner, 0, 2);
         rightRoot.Controls.Add(bannerStack, 0, 1);
+
+        rightRoot.SizeChanged += (_, _) =>
+        {
+            int maxW = Math.Max(360, rightRoot.ClientSize.Width - rightRoot.Padding.Horizontal - 8);
+            _lblRecommendBanner.MaximumSize = new Size(maxW, 0);
+            _lblCpuAdvisory.MaximumSize = new Size(maxW, 0);
+            _lblAdminWarnBanner.MaximumSize = new Size(maxW, 0);
+        };
 
         // Stacked Page Host
         _pageHost = new Panel { Tag = "page_host", Dock = DockStyle.Fill, Margin = new Padding(0) };
@@ -667,6 +690,10 @@ public sealed class MainForm : Form
         if (!_pages.ContainsKey(pageKey)) return;
         _activePageKey = pageKey;
 
+        bool isOverview = pageKey == "overview";
+        _lblRecommendBanner.Visible = isOverview;
+        _lblCpuAdvisory.Visible = isOverview;
+
         foreach (var (k, p) in _pages)
         {
             p.Visible = k == pageKey;
@@ -700,12 +727,16 @@ public sealed class MainForm : Form
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 184));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         _lblMonitorNote = CreateBannerLabel(Color.FromArgb(224, 242, 254), Color.FromArgb(3, 105, 161));
         layout.Controls.Add(_lblMonitorNote, 0, 0);
+        _tabMonitor.SizeChanged += (_, _) =>
+        {
+            _lblMonitorNote.MaximumSize = new Size(Math.Max(360, _tabMonitor.ClientSize.Width - 16), 0);
+        };
 
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 2, 0, 4) };
         for (int c = 0; c < 3; c++) grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
@@ -714,10 +745,10 @@ public sealed class MainForm : Form
         string[] keys = { "cpu", "ram", "gpu", "net", "disk_io", "battery" };
         for (int i = 0; i < keys.Length; i++)
         {
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(10, 6, 10, 6), Margin = new Padding(4) };
-            var lblT = new Label { Dock = DockStyle.Top, Height = 18, ForeColor = Color.FromArgb(100, 116, 139), Font = new Font(Font.FontFamily, 8.4f, FontStyle.Bold) };
-            var lblV = new Label { Dock = DockStyle.Top, Height = 22, ForeColor = Color.FromArgb(15, 23, 42), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true };
-            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(71, 85, 105), Font = new Font(Font.FontFamily, 8.1f), AutoEllipsis = true };
+            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
+            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = Color.FromArgb(100, 116, 139), Font = new Font(Font.FontFamily, 8.4f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = Color.FromArgb(15, 23, 42), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(71, 85, 105), Font = new Font(Font.FontFamily, 8.2f), AutoEllipsis = true, BackColor = Color.Transparent };
             card.Controls.Add(lblS);
             card.Controls.Add(lblV);
             card.Controls.Add(lblT);
@@ -762,6 +793,7 @@ public sealed class MainForm : Form
 
     private void BuildToolsTab()
     {
+        _tabTools.AutoScroll = true;
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -771,7 +803,7 @@ public sealed class MainForm : Form
         // 1. Windows Update Cache Reset
         _grpToolsWu = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
         var wuStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        _lblToolsWuDesc = new Label { AutoSize = true, MaximumSize = new Size(920, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
+        _lblToolsWuDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
         _btnToolsWuReset = MakeToolbarButton(Color.FromArgb(217, 119, 6));
         _btnToolsWuReset.Click += async (_, _) => await RunMaintenanceToolAsync(
             requireAdmin: true,
@@ -782,7 +814,7 @@ public sealed class MainForm : Form
 
         // 2. One-click High-Speed DNS
         _grpToolsDns = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
-        var dnsFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
+        var dnsFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
         _btnDnsCf = MakeToolbarButton(Color.FromArgb(234, 88, 12));
         _btnDnsGoogle = MakeToolbarButton(Color.FromArgb(37, 99, 235));
         _btnDnsQuad9 = MakeToolbarButton(Color.FromArgb(14, 116, 144));
@@ -802,8 +834,8 @@ public sealed class MainForm : Form
         // 3. System Health Repair (DISM / SFC)
         _grpToolsRepair = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
         var repStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        _lblToolsRepairDesc = new Label { AutoSize = true, MaximumSize = new Size(920, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
-        var repBtns = new FlowLayoutPanel { AutoSize = true };
+        _lblToolsRepairDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
+        var repBtns = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
         _btnRunDism = MakeToolbarButton(Color.FromArgb(14, 116, 144));
         _btnRunSfc = MakeToolbarButton(Color.FromArgb(79, 70, 229));
         _btnRunDism.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.RunDismRestoreHealthAsync(p));
@@ -814,7 +846,7 @@ public sealed class MainForm : Form
         layout.Controls.Add(_grpToolsRepair, 0, 2);
 
         // 4. Live output console
-        _grpToolsLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        _grpToolsLog = new GroupBox { Dock = DockStyle.Fill, MinimumSize = new Size(0, 120), Padding = new Padding(6) };
         _txtToolsLog = new TextBox
         {
             Tag = "console_log",
@@ -829,16 +861,35 @@ public sealed class MainForm : Form
         _grpToolsLog.Controls.Add(_txtToolsLog);
         layout.Controls.Add(_grpToolsLog, 0, 3);
 
+        _tabTools.SizeChanged += (_, _) =>
+        {
+            int maxW = Math.Max(360, _tabTools.ClientSize.Width - 48);
+            _lblToolsWuDesc.MaximumSize = new Size(maxW, 0);
+            _lblToolsRepairDesc.MaximumSize = new Size(maxW, 0);
+        };
+
         _tabTools.Controls.Add(layout);
     }
 
     private void BuildOverviewTab()
     {
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 154));
+        _tabOverview.AutoScroll = true;
+
+        var layout = new TableLayoutPanel
+        {
+            Location = new Point(0, 0),
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            RowCount = 4,
+            Margin = new Padding(0),
+            Padding = new Padding(0, 0, 6, 8)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 182));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 206));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
 
         // Hardware cards (3x2 grid — iOS Rounded Cards)
         var hwGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 0, 0, 6) };
@@ -848,9 +899,9 @@ public sealed class MainForm : Form
         string[] cardKeys = { "os", "cpu", "ram", "disk", "power", "gpu" };
         for (int i = 0; i < cardKeys.Length; i++)
         {
-            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 7, 12, 7), Margin = new Padding(4) };
-            var lblT = new Label { Dock = DockStyle.Top, Height = 17, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f, FontStyle.Bold), BackColor = Color.Transparent };
-            var lblV = new Label { Dock = DockStyle.Top, Height = 22, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent };
+            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
+            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
             var lblS = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.1f), AutoEllipsis = true, BackColor = Color.Transparent };
             card.Controls.Add(lblS);
             card.Controls.Add(lblV);
@@ -868,11 +919,11 @@ public sealed class MainForm : Form
         for (int i = 0; i < modes.Length; i++)
         {
             var mode = modes[i];
-            var card = new IosCardPanel { Tag = "mode_card", Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
-            var badge = new Label { Tag = "badge", Dock = DockStyle.Top, Height = 17, ForeColor = IosPalette.Blue(false), Font = new Font(Font.FontFamily, 8.0f, FontStyle.Bold), Visible = false, BackColor = Color.Transparent };
-            var title = new Label { Dock = DockStyle.Top, Height = 23, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 10f, FontStyle.Bold), BackColor = Color.Transparent };
+            var card = new IosCardPanel { Tag = "mode_card", Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 9, 12, 9), Margin = new Padding(4) };
+            var badge = new Label { Tag = "badge", Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.Blue(false), Font = new Font(Font.FontFamily, 8.0f, FontStyle.Bold), Visible = false, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var title = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
             var desc = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f), BackColor = Color.Transparent };
-            var btn = new IosButton { AutoSize = false, Dock = DockStyle.Bottom, Height = 28, CornerRadius = 8, Margin = new Padding(0) };
+            var btn = new IosButton { AutoSize = false, Dock = DockStyle.Bottom, Height = 30, CornerRadius = 8, Margin = new Padding(0) };
             btn.Click += (_, _) => SelectMode(mode, logChange: true);
 
             card.Controls.Add(desc);
@@ -886,8 +937,8 @@ public sealed class MainForm : Form
 
         // Action / options strip
         var optRow = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(4, 2, 4, 6) };
-        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
-        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
+        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
 
         var leftOpts = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
         _grpDesktopTimers = new GroupBox { AutoSize = true, Padding = new Padding(8, 4, 8, 6), Margin = new Padding(0, 0, 0, 4) };
@@ -908,13 +959,11 @@ public sealed class MainForm : Form
         leftOpts.Controls.AddRange(new Control[] { _grpDesktopTimers, _chkCreateRestorePoint, _chkDryRun });
         optRow.Controls.Add(leftOpts, 0, 0);
 
-        var rightBtns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(0, 18, 0, 0) };
-        _btnApply = new Button { Height = 38, AutoSize = true, Padding = new Padding(16, 4, 16, 4), BackColor = Color.FromArgb(14, 116, 144), ForeColor = Color.White, FlatStyle = FlatStyle.Flat, Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold) };
-        _btnApply.FlatAppearance.BorderSize = 0;
+        var rightBtns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 12, 0, 0) };
+        _btnApply = new IosButton { Height = 38, CornerRadius = 9, PillBackColor = IosPalette.Blue(false), PillForeColor = Color.White, Padding = new Padding(16, 6, 16, 6), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold) };
         _btnApply.Click += async (_, _) => await RunApplyAsync(forceDryRun: false);
 
-        _btnPreview = new Button { Height = 38, AutoSize = true, Padding = new Padding(12, 4, 12, 4), BackColor = Color.FromArgb(71, 85, 105), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        _btnPreview.FlatAppearance.BorderSize = 0;
+        _btnPreview = new IosButton { Height = 38, CornerRadius = 9, PillBackColor = Color.FromArgb(71, 85, 105), PillForeColor = Color.White, Padding = new Padding(12, 6, 12, 6) };
         _btnPreview.Click += async (_, _) => await RunApplyAsync(forceDryRun: true);
 
         rightBtns.Controls.Add(_btnApply);
@@ -926,6 +975,7 @@ public sealed class MainForm : Form
         _grpLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
         _txtLog = new TextBox
         {
+            Tag = "console_log",
             Dock = DockStyle.Fill,
             Multiline = true,
             ReadOnly = true,
@@ -937,6 +987,14 @@ public sealed class MainForm : Form
         _grpLog.Controls.Add(_txtLog);
         layout.Controls.Add(_grpLog, 0, 3);
 
+        void SyncOverviewWidth()
+        {
+            int w = Math.Max(680, _tabOverview.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4);
+            layout.Width = w;
+            layout.MinimumSize = new Size(w, 0);
+        }
+
+        _tabOverview.SizeChanged += (_, _) => SyncOverviewWidth();
         _tabOverview.Controls.Add(layout);
     }
 
@@ -1015,8 +1073,9 @@ public sealed class MainForm : Form
 
         _lblStartupInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
         layout.Controls.Add(_lblStartupInfo, 0, 0);
+        _tabStartup.SizeChanged += (_, _) => _lblStartupInfo.MaximumSize = new Size(Math.Max(360, _tabStartup.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
         _btnStartupEnable = MakeToolbarButton(Color.FromArgb(22, 163, 74));
         _btnStartupDisable = MakeToolbarButton(Color.FromArgb(217, 119, 6));
         _btnStartupRefresh = MakeToolbarButton(Color.FromArgb(71, 85, 105));
@@ -1030,7 +1089,7 @@ public sealed class MainForm : Form
         _lvStartup.Columns.Add("", 200);
         _lvStartup.Columns.Add("", 90);
         _lvStartup.Columns.Add("", 150);
-        _lvStartup.Columns.Add("", 510);
+        _lvStartup.Columns.Add("", 480);
         layout.Controls.Add(_lvStartup, 0, 2);
 
         _tabStartup.Controls.Add(layout);
@@ -1045,8 +1104,9 @@ public sealed class MainForm : Form
 
         _lblAppxInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
         layout.Controls.Add(_lblAppxInfo, 0, 0);
+        _tabAppx.SizeChanged += (_, _) => _lblAppxInfo.MaximumSize = new Size(Math.Max(360, _tabAppx.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
         _btnAppxScan = MakeToolbarButton(Color.FromArgb(14, 116, 144));
         _btnAppxSelectRec = MakeToolbarButton(Color.FromArgb(71, 85, 105));
         _btnAppxRemove = MakeToolbarButton(Color.FromArgb(209, 52, 56));
@@ -1063,10 +1123,10 @@ public sealed class MainForm : Form
         layout.Controls.Add(bar, 0, 1);
 
         _lvAppx = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true };
-        _lvAppx.Columns.Add("", 260);
+        _lvAppx.Columns.Add("", 240);
         _lvAppx.Columns.Add("", 100);
         _lvAppx.Columns.Add("", 130);
-        _lvAppx.Columns.Add("", 460);
+        _lvAppx.Columns.Add("", 440);
         layout.Controls.Add(_lvAppx, 0, 2);
 
         _tabAppx.Controls.Add(layout);
@@ -1080,18 +1140,17 @@ public sealed class MainForm : Form
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoScroll = true,
-            Padding = new Padding(12)
+            Padding = new Padding(8)
         };
 
-        var ramBox = new Panel { Width = 860, Height = 186, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(16) };
-        _lblCpuLive = new Label { Dock = DockStyle.Top, Height = 24, Font = new Font(Font.FontFamily, 10.5f, FontStyle.Bold), ForeColor = Color.FromArgb(2, 132, 199) };
+        var ramBox = new IosCardPanel { Width = 780, Height = 212, CornerRadius = 12, Padding = new Padding(16, 12, 16, 12) };
+        _lblCpuLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = Color.FromArgb(2, 132, 199), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
         _pbCpu = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
-        var spacer = new Panel { Dock = DockStyle.Top, Height = 8 };
-        _lblRamLive = new Label { Dock = DockStyle.Top, Height = 24, Font = new Font(Font.FontFamily, 10.5f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42) };
+        var spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
+        _lblRamLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
         _pbRam = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
-        var cleanRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(0, 6, 0, 0) };
+        var cleanRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, WrapContents = true, Padding = new Padding(0, 6, 0, 0), BackColor = Color.Transparent };
         _btnCleanNow = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnCleanNow.Height = 32;
         _btnCleanNow.Click += async (_, _) =>
         {
             _btnCleanNow.Enabled = false;
@@ -1104,7 +1163,7 @@ public sealed class MainForm : Form
                 _btnCleanNow.Enabled = true;
             }
         };
-        _lblLastClean = new Label { AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105), Margin = new Padding(14, 8, 0, 0) };
+        _lblLastClean = new Label { AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105), BackColor = Color.Transparent, Margin = new Padding(12, 8, 0, 0) };
         cleanRow.Controls.AddRange(new Control[] { _btnCleanNow, _lblLastClean });
         ramBox.Controls.Add(cleanRow);
         ramBox.Controls.Add(_pbRam);
@@ -1115,48 +1174,56 @@ public sealed class MainForm : Form
         panel.Controls.Add(ramBox);
 
         _lblHighRamAdvisory = CreateBannerLabel(Color.FromArgb(254, 243, 199), Color.FromArgb(146, 64, 14));
-        _lblHighRamAdvisory.Width = 860;
-        _lblHighRamAdvisory.MaximumSize = new Size(860, 0);
+        _lblHighRamAdvisory.Width = 780;
+        _lblHighRamAdvisory.MaximumSize = new Size(780, 0);
         _lblHighRamAdvisory.Margin = new Padding(0, 8, 0, 4);
         _lblHighRamAdvisory.Visible = false;
         panel.Controls.Add(_lblHighRamAdvisory);
 
-        var settingsBox = new Panel { Width = 860, AutoSize = true, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(16), Margin = new Padding(0, 6, 0, 8) };
-        var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
+        var settingsBox = new IosCardPanel { Width = 780, AutoSize = true, CornerRadius = 12, Padding = new Padding(16, 12, 16, 14), Margin = new Padding(0, 6, 0, 8) };
+        var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
 
-        var displayModeRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 8) };
-        _lblTrayDisplayMode = new Label { AutoSize = true, Margin = new Padding(0, 6, 8, 0) };
-        _cmbTrayDisplayMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
+        var displayModeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 8), BackColor = Color.Transparent };
+        _lblTrayDisplayMode = new Label { AutoSize = true, Margin = new Padding(0, 6, 8, 0), BackColor = Color.Transparent };
+        _cmbTrayDisplayMode = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 340 };
         displayModeRow.Controls.AddRange(new Control[] { _lblTrayDisplayMode, _cmbTrayDisplayMode });
 
-        var schedRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
-        _chkEnableScheduled = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0) };
-        _lblIntervalMin = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        var schedRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 6), BackColor = Color.Transparent };
+        _chkEnableScheduled = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0), BackColor = Color.Transparent };
+        _lblIntervalMin = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0), BackColor = Color.Transparent };
         _numIntervalMin = new NumericUpDown { Minimum = 5, Maximum = 1440, Width = 68, Value = 30 };
         schedRow.Controls.AddRange(new Control[] { _chkEnableScheduled, _lblIntervalMin, _numIntervalMin });
 
-        var threshRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 2, 0, 6) };
-        _chkEnableThreshold = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0) };
-        _lblThresholdPct = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        var threshRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 6), BackColor = Color.Transparent };
+        _chkEnableThreshold = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0), BackColor = Color.Transparent };
+        _lblThresholdPct = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0), BackColor = Color.Transparent };
         _numThresholdPct = new NumericUpDown { Minimum = 50, Maximum = 98, Width = 64, Value = 80 };
-        _lblCooldownMin = new Label { AutoSize = true, Margin = new Padding(14, 6, 4, 0) };
+        _lblCooldownMin = new Label { AutoSize = true, Margin = new Padding(14, 6, 4, 0), BackColor = Color.Transparent };
         _numCooldownMin = new NumericUpDown { Minimum = 1, Maximum = 120, Width = 64, Value = 5 };
         threshRow.Controls.AddRange(new Control[] { _chkEnableThreshold, _lblThresholdPct, _numThresholdPct, _lblCooldownMin, _numCooldownMin });
 
-        _chkCleanStandby = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkAutostartHidden = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkMinimizeOnClose = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkLaptopAutoPower = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkEnableHealthAlerts = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4) };
-        _chkEnableGameFocus = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 8) };
+        _chkCleanStandby = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
+        _chkAutostartHidden = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
+        _chkMinimizeOnClose = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
+        _chkLaptopAutoPower = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
+        _chkEnableHealthAlerts = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
+        _chkEnableGameFocus = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 8), BackColor = Color.Transparent };
 
         _btnSaveTray = MakeToolbarButton(Color.FromArgb(16, 137, 62));
-        _btnSaveTray.Height = 34;
         _btnSaveTray.Click += async (_, _) => await SaveTraySettingsAsync();
 
         stack.Controls.AddRange(new Control[] { displayModeRow, schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _chkEnableHealthAlerts, _chkEnableGameFocus, _btnSaveTray });
         settingsBox.Controls.Add(stack);
         panel.Controls.Add(settingsBox);
+
+        panel.SizeChanged += (_, _) =>
+        {
+            int cardW = Math.Max(520, panel.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 20);
+            ramBox.Width = cardW;
+            settingsBox.Width = cardW;
+            _lblHighRamAdvisory.Width = cardW;
+            _lblHighRamAdvisory.MaximumSize = new Size(cardW, 0);
+        };
 
         _tabTray.Controls.Add(panel);
     }
@@ -1170,8 +1237,9 @@ public sealed class MainForm : Form
 
         _lblHistoryInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
         layout.Controls.Add(_lblHistoryInfo, 0, 0);
+        _tabHistory.SizeChanged += (_, _) => _lblHistoryInfo.MaximumSize = new Size(Math.Max(360, _tabHistory.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
         _btnRevertSelected = MakeToolbarButton(Color.FromArgb(217, 119, 6));
         _btnRevertBatch = MakeToolbarButton(Color.FromArgb(209, 52, 56));
         _btnOpenRstrui = MakeToolbarButton(Color.FromArgb(14, 116, 144));
@@ -1197,8 +1265,8 @@ public sealed class MainForm : Form
         _lvHistory.Columns.Add("", 130);
         _lvHistory.Columns.Add("", 95);
         _lvHistory.Columns.Add("", 105);
-        _lvHistory.Columns.Add("", 210);
-        _lvHistory.Columns.Add("", 310);
+        _lvHistory.Columns.Add("", 200);
+        _lvHistory.Columns.Add("", 290);
         _lvHistory.Columns.Add("", 95);
         layout.Controls.Add(_lvHistory, 0, 2);
 

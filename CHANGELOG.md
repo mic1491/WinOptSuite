@@ -2,6 +2,13 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v2.0.1] - 2027-01-01 — Full-App Layout & High-DPI Clipping Fix
+### Fixed
+- **Button Text Clipping (`IosButton`)**: Overrode `GetPreferredSize` using GDI `TextRenderer.MeasureText` so Traditional Chinese, Japanese, and English pill buttons never clip characters with `...` at 100%–175% Windows DPI scaling.
+- **Overview Cards & Mode Cards**: Replaced cramped fixed heights (`148px` / `154px` and hardcoded `17–23px` label heights) with generous `AutoSize` card labels, `182px` hardware grid, `206px` mode grid, and smooth `AutoScroll` so all 6 hardware cards and 4 mode cards are immediately visible without maximizing the window.
+- **Dynamic Text Wrapping on Every Page**: Replaced hardcoded widths (`860px` on Tray cards, `920px` on Maintenance descriptions) and unconstrained banner labels with live `SizeChanged` wrapping across all 9 pages; Recommendation/CPU banners now display only on the Overview page so the other 8 pages gain ~100px of extra vertical space.
+- **Monitor, Tools & IT Clinic Polish**: Upgraded Monitor and Tray cards to rounded `IosCardPanel` with `AutoSize` headers, enabled toolbar button wrapping across Startup / Appx / History / IT Clinic segmented tabs, and clamped initial window size (`1280×820`) safely to the monitor working area.
+
 ## [v2.0.0] - 2027-01-01 — Ultra-Light Native Edition (< 1 MB Instant Launch) + IT Clinic Pro
 ### Changed / Architecture
 - **Migrated to Native .NET Framework 4.8 Single-File (`Costura.Fody`)**: Windows 10 & 11 include .NET Framework 4.8 out of the box — shrinking the standalone portable `.exe` from **72 MB down to ~0.9 MB (< 1 MB)** with **zero extraction delay and instant launch**, while keeping 100% of the iOS Split-View UI and features.
