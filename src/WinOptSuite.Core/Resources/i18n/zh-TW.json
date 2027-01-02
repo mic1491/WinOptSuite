@@ -499,5 +499,20 @@
   "tweak.pwr_laptop_force_hibernate_disable_sleep.title": "筆電強制改用休眠・停用睡眠（治癒 S0 耗電／發燙／醒不來）",
   "tweak.pwr_laptop_force_hibernate_disable_sleep.desc": "啟用休眠並將合上螢幕、電源鍵、睡眠鍵與閒置逾時全部改為「休眠」，停用睡眠逾時並隱藏開始選單的「睡眠」按鈕，100% 可一鍵還原。",
   "reason.laptop_force_hibernate_opt": "筆電選配：若遇到 S0 睡眠發燙、掉電或醒不來，建議勾選此項全面改用休眠",
-  "clinic.sleep_study_btn": "睡眠健檢報告 (SleepStudy)"
+  "clinic.sleep_study_btn": "睡眠健檢報告 (SleepStudy)",
+  "clinic.quick_hibernate_btn": "強制休眠・停用睡眠",
+  "ui.detail_btn": "ⓘ 詳細",
+  "ui.detail_btn_long": "ⓘ 詳細說明",
+  "ui.detail_ok": "我知道了",
+  "ui.detail_badge_smart": "硬體智能診斷推薦",
+  "ui.detail_badge_hw": "硬體詳細規格",
+  "ui.detail_badge_mode": "最佳化模式說明",
+  "ui.detail_badge_tweak": "進階項目詳細說明",
+  "ui.smart_rec_pill": "✨ 推薦：{0} ⓘ",
+  "ui.mode_detail_count": "依目前硬體將預設勾選 {0} 項可還原最佳化",
+  "tweaks.cat_all": "全部分類",
+  "mode.laptop8gb.short": "省電防卡頓・保留休眠",
+  "mode.desktop.short": "效能全開・系統清爽",
+  "mode.esports.short": "穩 1% Low FPS・低延遲",
+  "mode.safe.short": "僅最溫和無風險項目"
 }

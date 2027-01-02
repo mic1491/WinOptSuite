@@ -55,6 +55,8 @@ public sealed class MainForm : Form
     private Label _lblAdminBadge = null!;
     private Button _btnRelaunchAdmin = null!;
     private Button _btnRefreshHw = null!;
+    private IosButton _btnSmartRec = null!;
+    private List<string> _smartRecDetailLines = new();
     private Button _btnCheckUpdate = null!;
     private Button _btnThemeToggle = null!;
     private Label _lblLang = null!;
@@ -110,6 +112,7 @@ public sealed class MainForm : Form
 
     // Overview mode cards
     private readonly Dictionary<OptimizationMode, (IosCardPanel Card, Label Badge, Label Title, Label Desc, IosButton Btn)> _modeCards = new();
+    private readonly Dictionary<OptimizationMode, IosButton> _modeInfoButtons = new();
     private GroupBox _grpDesktopTimers = null!;
     private Label _lblMonitorTimeout = null!;
     private Label _lblSleepTimeout = null!;
@@ -124,6 +127,9 @@ public sealed class MainForm : Form
 
     // Tweaks tab
     private ListView _lvTweaks = null!;
+    private TextBox _txtTweakSearch = null!;
+    private ComboBox _cmbTweakCategory = null!;
+    private IosButton _btnTweakDetail = null!;
     private Button _btnTweaksReset = null!;
     private Button _btnTweaksSelectSafe = null!;
     private Button _btnTweaksUnselectAll = null!;
@@ -391,11 +397,12 @@ public sealed class MainForm : Form
         splitRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(splitRoot);
 
-        // === LEFT iOS SIDEBAR ===
-        var sidebar = new Panel
+        // === LEFT LIQUID GLASS SIDEBAR ===
+        var sidebar = new GlassSidebarPanel
         {
             Tag = "sidebar",
             Dock = DockStyle.Fill,
+            IsDark = _settings.DarkMode,
             BackColor = IosPalette.Sidebar(_settings.DarkMode),
             Padding = new Padding(12, 16, 12, 12)
         };
@@ -404,7 +411,8 @@ public sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3
+            RowCount = 3,
+            BackColor = Color.Transparent
         };
         sidebarLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Brand header
         sidebarLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Nav list
@@ -417,6 +425,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             WrapContents = false,
             Dock = DockStyle.Top,
+            BackColor = Color.Transparent,
             Padding = new Padding(4, 0, 4, 10)
         };
         _lblTitle = new Label
@@ -424,6 +433,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             Font = new Font("Microsoft JhengHei UI", 13.5f, FontStyle.Bold),
             ForeColor = IosPalette.TextPrimary(_settings.DarkMode),
+            BackColor = Color.Transparent,
             Margin = new Padding(0)
         };
         _lblSubtitle = new Label
@@ -431,6 +441,7 @@ public sealed class MainForm : Form
             AutoSize = true,
             Font = new Font("Microsoft JhengHei UI", 8.2f),
             ForeColor = IosPalette.TextSecondary(_settings.DarkMode),
+            BackColor = Color.Transparent,
             Margin = new Padding(0, 2, 0, 6)
         };
         _lblAdminBadge = new Label
@@ -446,13 +457,14 @@ public sealed class MainForm : Form
         brandStack.Controls.AddRange(new Control[] { _lblTitle, _lblSubtitle, _lblAdminBadge });
         sidebarLayout.Controls.Add(brandStack, 0, 0);
 
-        // Vertical iOS Navigation Menu
+        // Vertical Liquid Glass Navigation Menu
         var navStack = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoScroll = true,
             Dock = DockStyle.Fill,
+            BackColor = Color.Transparent,
             Padding = new Padding(0, 4, 0, 4)
         };
 
@@ -485,13 +497,14 @@ public sealed class MainForm : Form
         }
         sidebarLayout.Controls.Add(navStack, 0, 1);
 
-        // Sidebar Footer Controls (Update, Theme, Admin, Language)
+        // Sidebar Footer Controls (Translucent Glass Pills)
         var footerStack = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoSize = true,
             Dock = DockStyle.Bottom,
+            BackColor = Color.Transparent,
             Padding = new Padding(0, 8, 0, 0)
         };
 
@@ -500,8 +513,10 @@ public sealed class MainForm : Form
             AutoSize = false,
             Width = 204,
             Height = 32,
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
             PillBackColor = IosPalette.Orange(false),
-            PillForeColor = Color.White,
+            PillForeColor = Color.FromArgb(180, 83, 9),
             Visible = !_isAdmin,
             Margin = new Padding(0, 0, 0, 6)
         };
@@ -515,22 +530,28 @@ public sealed class MainForm : Form
 
         _btnCheckUpdate = new IosButton
         {
+            Tag = "glass_accent",
             AutoSize = false,
             Width = 204,
             Height = 32,
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
             PillBackColor = IosPalette.Blue(_settings.DarkMode),
-            PillForeColor = Color.White,
+            PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204),
             Margin = new Padding(0, 0, 0, 6)
         };
         _btnCheckUpdate.Click += async (_, _) => await CheckForUpdatesInteractiveAsync();
 
         _btnThemeToggle = new IosButton
         {
+            Tag = "glass_neutral",
             AutoSize = false,
             Width = 204,
             Height = 32,
-            PillBackColor = Color.FromArgb(99, 99, 102),
-            PillForeColor = Color.White,
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
+            PillBackColor = Color.White,
+            PillForeColor = IosPalette.TextPrimary(_settings.DarkMode),
             Margin = new Padding(0, 0, 0, 8)
         };
         _btnThemeToggle.Click += (_, _) =>
@@ -542,8 +563,8 @@ public sealed class MainForm : Form
             _btnThemeToggle.Text = _settings.DarkMode ? _loc.T("app.light_mode") : _loc.T("app.dark_mode");
         };
 
-        var langRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
-        _lblLang = new Label { AutoSize = true, Margin = new Padding(2, 5, 6, 0), ForeColor = IosPalette.TextSecondary(_settings.DarkMode) };
+        var langRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Color.Transparent, Margin = new Padding(0) };
+        _lblLang = new Label { AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(2, 5, 6, 0), ForeColor = IosPalette.TextSecondary(_settings.DarkMode) };
         _cmbLang = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 132, Margin = new Padding(0) };
         _cmbLang.Items.AddRange(new object[]
         {
@@ -589,11 +610,11 @@ public sealed class MainForm : Form
             Padding = new Padding(16, 12, 16, 10)
         };
         rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Top page title bar
-        rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Status banners
+        rightRoot.RowStyles.Add(new RowStyle(SizeType.AutoSize));     // Admin warning banner only (clean!)
         rightRoot.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // Active page host
 
-        // Top page header bar (iOS Settings style)
-        var topBar = new Panel { Tag = "topbar", Dock = DockStyle.Top, Height = 40, Margin = new Padding(0, 0, 0, 4) };
+        // Top page header bar (Minimalist Glass Header + Smart Rec Pill)
+        var topBar = new Panel { Tag = "topbar", Dock = DockStyle.Top, Height = 42, Margin = new Padding(0, 0, 0, 6) };
         _lblPageTitle = new Label
         {
             Dock = DockStyle.Left,
@@ -602,23 +623,62 @@ public sealed class MainForm : Form
             ForeColor = IosPalette.TextPrimary(_settings.DarkMode),
             TextAlign = ContentAlignment.MiddleLeft
         };
-        _btnRefreshHw = new IosButton
+        var topRightFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Right,
+            AutoSize = true,
+            WrapContents = false,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(0, 3, 0, 0),
+            BackColor = Color.Transparent
+        };
+        _btnRefreshHw = new IosButton
+        {
+            Tag = "glass_neutral",
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
             Height = 32,
-            PillBackColor = IosPalette.Blue(_settings.DarkMode),
-            PillForeColor = Color.White,
-            Margin = new Padding(0, 2, 0, 2)
+            PillBackColor = Color.White,
+            PillForeColor = IosPalette.TextPrimary(_settings.DarkMode),
+            Margin = new Padding(6, 0, 0, 0)
         };
         _btnRefreshHw.Click += async (_, _) => await RefreshHardwareAsync(applyRecommendedMode: false);
+
+        _btnSmartRec = new IosButton
+        {
+            Tag = "glass_accent",
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
+            Height = 32,
+            PillBackColor = IosPalette.Blue(_settings.DarkMode),
+            PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204),
+            Margin = new Padding(0)
+        };
+        _btnSmartRec.Click += (_, _) =>
+        {
+            var lines = _smartRecDetailLines.Count > 0
+                ? _smartRecDetailLines
+                : new List<string> { _lblRecommendBanner.Text, _lblCpuAdvisory.Text };
+            GlassDetailDialog.Show(
+                this,
+                _loc.T("ui.detail_badge_smart"),
+                _btnSmartRec.Text,
+                lines,
+                _settings.DarkMode,
+                _loc.T("ui.detail_ok"));
+        };
+        topRightFlow.Controls.Add(_btnRefreshHw);
+        topRightFlow.Controls.Add(_btnSmartRec);
         topBar.Controls.Add(_lblPageTitle);
-        topBar.Controls.Add(_btnRefreshHw);
+        topBar.Controls.Add(topRightFlow);
         rightRoot.Controls.Add(topBar, 0, 0);
 
-        // Banners (dynamically wrap to right pane width; Recommend/CPU banners only show on Overview)
-        var bannerStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 6) };
+        // Minimal banners: Recommend/CPU details live inside _btnSmartRec popup; only show Admin warning if needed.
+        var bannerStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3, Margin = new Padding(0, 0, 0, 4) };
         _lblRecommendBanner = CreateBannerLabel(Color.FromArgb(229, 243, 255), Color.FromArgb(0, 95, 196));
+        _lblRecommendBanner.Visible = false;
         _lblCpuAdvisory = CreateBannerLabel(Color.FromArgb(232, 248, 238), Color.FromArgb(20, 118, 56));
+        _lblCpuAdvisory.Visible = false;
         _lblAdminWarnBanner = CreateBannerLabel(Color.FromArgb(255, 244, 224), Color.FromArgb(166, 94, 0));
         _lblAdminWarnBanner.Visible = !_isAdmin;
         bannerStack.Controls.Add(_lblRecommendBanner, 0, 0);
@@ -629,8 +689,6 @@ public sealed class MainForm : Form
         rightRoot.SizeChanged += (_, _) =>
         {
             int maxW = Math.Max(360, rightRoot.ClientSize.Width - rightRoot.Padding.Horizontal - 8);
-            _lblRecommendBanner.MaximumSize = new Size(maxW, 0);
-            _lblCpuAdvisory.MaximumSize = new Size(maxW, 0);
             _lblAdminWarnBanner.MaximumSize = new Size(maxW, 0);
         };
 
@@ -660,7 +718,8 @@ public sealed class MainForm : Form
                 return (_profile, snap, _startupItems.Count(s => s.IsEnabled), GetVersionTag());
             },
             ExportProfileInteractive,
-            ImportProfileInteractive);
+            ImportProfileInteractive,
+            JumpToForceHibernateTweak);
         _tabClinic.Controls.Add(_clinicPanel);
         BuildStartupTab();
         BuildAppxTab();
@@ -689,10 +748,6 @@ public sealed class MainForm : Form
     {
         if (!_pages.ContainsKey(pageKey)) return;
         _activePageKey = pageKey;
-
-        bool isOverview = pageKey == "overview";
-        _lblRecommendBanner.Visible = isOverview;
-        _lblCpuAdvisory.Visible = isOverview;
 
         foreach (var (k, p) in _pages)
         {
@@ -886,12 +941,12 @@ public sealed class MainForm : Form
             Padding = new Padding(0, 0, 6, 8)
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 182));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 206));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 152));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
 
-        // Hardware cards (3x2 grid — iOS Rounded Cards)
+        // Hardware cards (3x2 grid — Clean Minimalist Liquid Glass Cards, click for full specs)
         var hwGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 0, 0, 6) };
         for (int c = 0; c < 3; c++) hwGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         for (int r = 0; r < 2; r++) hwGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
@@ -899,19 +954,33 @@ public sealed class MainForm : Form
         string[] cardKeys = { "os", "cpu", "ram", "disk", "power", "gpu" };
         for (int i = 0; i < cardKeys.Length; i++)
         {
-            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
-            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
-            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
-            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.1f), AutoEllipsis = true, BackColor = Color.Transparent };
+            string capturedHwKey = cardKeys[i];
+            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 14, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4), Cursor = Cursors.Hand };
+            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2), Cursor = Cursors.Hand };
+            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 1), Cursor = Cursors.Hand };
+            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.0f), AutoEllipsis = true, BackColor = Color.Transparent, Visible = false };
+            void OpenHwDetail(object? s, EventArgs e)
+            {
+                GlassDetailDialog.Show(
+                    this,
+                    _loc.T("ui.detail_badge_hw"),
+                    $"{lblT.Text} — {lblV.Text}",
+                    new[] { lblV.Text, lblS.Text },
+                    _settings.DarkMode,
+                    _loc.T("ui.detail_ok"));
+            }
+            card.Click += OpenHwDetail;
+            lblT.Click += OpenHwDetail;
+            lblV.Click += OpenHwDetail;
             card.Controls.Add(lblS);
             card.Controls.Add(lblV);
             card.Controls.Add(lblT);
-            _hwCards[cardKeys[i]] = (lblT, lblV, lblS);
+            _hwCards[capturedHwKey] = (lblT, lblV, lblS);
             hwGrid.Controls.Add(card, i % 3, i / 3);
         }
         layout.Controls.Add(hwGrid, 0, 0);
 
-        // 4 Mode cards (iOS Rounded Cards)
+        // 4 Mode cards (Minimalist: Big Title + 1-line short subtitle + Select & ⓘ Detail glass buttons)
         var modeGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 0, 0, 6) };
         for (int c = 0; c < 4; c++) modeGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
 
@@ -919,17 +988,45 @@ public sealed class MainForm : Form
         for (int i = 0; i < modes.Length; i++)
         {
             var mode = modes[i];
-            var card = new IosCardPanel { Tag = "mode_card", Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 9, 12, 9), Margin = new Padding(4) };
+            var card = new IosCardPanel { Tag = "mode_card", Dock = DockStyle.Fill, CornerRadius = 14, Padding = new Padding(12, 9, 12, 9), Margin = new Padding(4), Cursor = Cursors.Hand };
             var badge = new Label { Tag = "badge", Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.Blue(false), Font = new Font(Font.FontFamily, 8.0f, FontStyle.Bold), Visible = false, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
-            var title = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
-            var desc = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f), BackColor = Color.Transparent };
-            var btn = new IosButton { AutoSize = false, Dock = DockStyle.Bottom, Height = 30, CornerRadius = 8, Margin = new Padding(0) };
+            var title = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 3) };
+            var desc = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f), AutoEllipsis = true, BackColor = Color.Transparent };
+
+            var btnRow = new TableLayoutPanel { Dock = DockStyle.Bottom, Height = 30, ColumnCount = 2, RowCount = 1, BackColor = Color.Transparent, Margin = new Padding(0), Padding = new Padding(0) };
+            btnRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58));
+            btnRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42));
+
+            var btn = new IosButton { AutoSize = false, Dock = DockStyle.Fill, Height = 28, CornerRadius = 8, Margin = new Padding(0, 0, 4, 0) };
             btn.Click += (_, _) => SelectMode(mode, logChange: true);
+
+            var btnInfo = new IosButton
+            {
+                Tag = "glass_neutral",
+                AutoSize = false,
+                Dock = DockStyle.Fill,
+                Height = 28,
+                CornerRadius = 8,
+                IsGlass = true,
+                IsDark = _settings.DarkMode,
+                PillBackColor = Color.White,
+                PillForeColor = IosPalette.TextPrimary(_settings.DarkMode),
+                Margin = new Padding(2, 0, 0, 0)
+            };
+            btnInfo.Click += (_, _) => ShowModeDetailDialog(mode);
+            _modeInfoButtons[mode] = btnInfo;
+
+            btnRow.Controls.Add(btn, 0, 0);
+            btnRow.Controls.Add(btnInfo, 1, 0);
+
+            card.Click += (_, _) => SelectMode(mode, logChange: true);
+            title.Click += (_, _) => SelectMode(mode, logChange: true);
+            desc.Click += (_, _) => SelectMode(mode, logChange: true);
 
             card.Controls.Add(desc);
             card.Controls.Add(title);
             card.Controls.Add(badge);
-            card.Controls.Add(btn);
+            card.Controls.Add(btnRow);
             _modeCards[mode] = (card, badge, title, desc, btn);
             modeGrid.Controls.Add(card, i, 0);
         }
@@ -960,10 +1057,10 @@ public sealed class MainForm : Form
         optRow.Controls.Add(leftOpts, 0, 0);
 
         var rightBtns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 12, 0, 0) };
-        _btnApply = new IosButton { Height = 38, CornerRadius = 9, PillBackColor = IosPalette.Blue(false), PillForeColor = Color.White, Padding = new Padding(16, 6, 16, 6), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold) };
+        _btnApply = new IosButton { Height = 38, CornerRadius = 10, PillBackColor = IosPalette.Blue(false), PillForeColor = Color.White, Padding = new Padding(18, 6, 18, 6), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold) };
         _btnApply.Click += async (_, _) => await RunApplyAsync(forceDryRun: false);
 
-        _btnPreview = new IosButton { Height = 38, CornerRadius = 9, PillBackColor = Color.FromArgb(71, 85, 105), PillForeColor = Color.White, Padding = new Padding(12, 6, 12, 6) };
+        _btnPreview = new IosButton { Tag = "glass_neutral", Height = 38, CornerRadius = 10, IsGlass = true, IsDark = _settings.DarkMode, PillBackColor = Color.White, PillForeColor = IosPalette.TextPrimary(_settings.DarkMode), Padding = new Padding(14, 6, 14, 6) };
         _btnPreview.Click += async (_, _) => await RunApplyAsync(forceDryRun: true);
 
         rightBtns.Controls.Add(_btnApply);
@@ -998,13 +1095,59 @@ public sealed class MainForm : Form
         _tabOverview.Controls.Add(layout);
     }
 
+    private void ShowModeDetailDialog(OptimizationMode mode)
+    {
+        string descKey = mode switch
+        {
+            OptimizationMode.Laptop8Gb => "mode.laptop8gb.desc",
+            OptimizationMode.DesktopPerformance => "mode.desktop.desc",
+            OptimizationMode.EsportsGaming => "mode.esports.desc",
+            _ => "mode.safe.desc"
+        };
+        var lines = new List<string> { _loc.T(descKey) };
+        if (_profile is not null)
+        {
+            int count = HardwareAdvisor.EvaluateTweaks(mode, _profile, TweakCatalog.All).Count(e => e.IsRecommendedChecked);
+            lines.Add(_loc.T("ui.mode_detail_count", count));
+        }
+        GlassDetailDialog.Show(
+            this,
+            _loc.T("ui.detail_badge_mode"),
+            GetModeDisplayName(mode),
+            lines,
+            _settings.DarkMode,
+            _loc.T("ui.detail_ok"));
+    }
+
     private void BuildTweaksTab()
     {
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
+        _txtTweakSearch = new TextBox { Width = 185, Margin = new Padding(0, 4, 8, 4) };
+        _txtTweakSearch.TextChanged += (_, _) => RebuildTweakListView();
+
+        _cmbTweakCategory = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 118, Margin = new Padding(0, 4, 8, 4) };
+        _cmbTweakCategory.SelectedIndexChanged += (_, _) =>
+        {
+            if (!_suppressUiEvents) RebuildTweakListView();
+        };
+
+        _btnTweakDetail = new IosButton
+        {
+            Tag = "glass_accent",
+            IsGlass = true,
+            IsDark = _settings.DarkMode,
+            CornerRadius = 9,
+            PillBackColor = IosPalette.Blue(_settings.DarkMode),
+            PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204),
+            Padding = new Padding(10, 5, 10, 5),
+            Margin = new Padding(0, 0, 8, 4)
+        };
+        _btnTweakDetail.Click += (_, _) => ShowSelectedTweakDetail();
+
         _btnTweaksReset = MakeToolbarButton(Color.FromArgb(14, 116, 144));
         _btnTweaksSelectSafe = MakeToolbarButton(Color.FromArgb(22, 163, 74));
         _btnTweaksUnselectAll = MakeToolbarButton(Color.FromArgb(100, 116, 139));
@@ -1026,7 +1169,7 @@ public sealed class MainForm : Form
             _suppressUiEvents = false;
             RebuildTweakListView();
         };
-        bar.Controls.AddRange(new Control[] { _btnTweaksReset, _btnTweaksSelectSafe, _btnTweaksUnselectAll });
+        bar.Controls.AddRange(new Control[] { _txtTweakSearch, _cmbTweakCategory, _btnTweakDetail, _btnTweaksReset, _btnTweaksSelectSafe, _btnTweaksUnselectAll });
         layout.Controls.Add(bar, 0, 0);
 
         _lvTweaks = new ListView
@@ -1037,11 +1180,12 @@ public sealed class MainForm : Form
             FullRowSelect = true,
             GridLines = true
         };
-        _lvTweaks.Columns.Add("", 265);
-        _lvTweaks.Columns.Add("", 110);
+        _lvTweaks.Columns.Add("", 320);
+        _lvTweaks.Columns.Add("", 105);
         _lvTweaks.Columns.Add("", 72);
         _lvTweaks.Columns.Add("", 82);
-        _lvTweaks.Columns.Add("", 430);
+        _lvTweaks.Columns.Add("", 340);
+        _lvTweaks.DoubleClick += (_, _) => ShowSelectedTweakDetail();
         _lvTweaks.ItemChecked += (_, e) =>
         {
             if (_suppressUiEvents || e.Item.Tag is not EvaluatedTweak eval) return;
@@ -1062,6 +1206,30 @@ public sealed class MainForm : Form
 
         layout.Controls.Add(_lvTweaks, 0, 1);
         _tabTweaks.Controls.Add(layout);
+    }
+
+    private void ShowSelectedTweakDetail()
+    {
+        if (_lvTweaks.SelectedItems.Count == 0 || _lvTweaks.SelectedItems[0].Tag is not EvaluatedTweak eval)
+        {
+            return;
+        }
+
+        var lines = new List<string>
+        {
+            _loc.T(eval.Definition.DescriptionKey),
+            $"{_loc.T("tweaks.col_category")}: {_loc.T($"cat.{eval.Definition.Category}")} · {_loc.T("tweaks.col_risk")}: {_loc.T($"risk.{eval.Definition.Risk}")} · {_loc.T("tweaks.col_reversible")}: {(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no"))}"
+        };
+        if (eval.ReasonKey is not null) lines.Add(_loc.T(eval.ReasonKey));
+        if (eval.WarningKey is not null) lines.Add(_loc.T(eval.WarningKey));
+
+        GlassDetailDialog.Show(
+            this,
+            _loc.T("ui.detail_badge_tweak"),
+            _loc.T(eval.Definition.TitleKey),
+            lines,
+            _settings.DarkMode,
+            _loc.T("ui.detail_ok"));
     }
 
     private void BuildStartupTab()
@@ -1381,13 +1549,17 @@ public sealed class MainForm : Form
         _hwCards["gpu"].Title.Text = _loc.T("hw.gpu");
 
         _modeCards[OptimizationMode.Laptop8Gb].Title.Text = _loc.T("mode.laptop8gb.title");
-        _modeCards[OptimizationMode.Laptop8Gb].Desc.Text = _loc.T("mode.laptop8gb.desc");
+        _modeCards[OptimizationMode.Laptop8Gb].Desc.Text = _loc.T("mode.laptop8gb.short");
         _modeCards[OptimizationMode.DesktopPerformance].Title.Text = _loc.T("mode.desktop.title");
-        _modeCards[OptimizationMode.DesktopPerformance].Desc.Text = _loc.T("mode.desktop.desc");
+        _modeCards[OptimizationMode.DesktopPerformance].Desc.Text = _loc.T("mode.desktop.short");
         _modeCards[OptimizationMode.EsportsGaming].Title.Text = _loc.T("mode.esports.title");
-        _modeCards[OptimizationMode.EsportsGaming].Desc.Text = _loc.T("mode.esports.desc");
+        _modeCards[OptimizationMode.EsportsGaming].Desc.Text = _loc.T("mode.esports.short");
         _modeCards[OptimizationMode.Safe].Title.Text = _loc.T("mode.safe.title");
-        _modeCards[OptimizationMode.Safe].Desc.Text = _loc.T("mode.safe.desc");
+        _modeCards[OptimizationMode.Safe].Desc.Text = _loc.T("mode.safe.short");
+        foreach (var infoBtn in _modeInfoButtons.Values)
+        {
+            infoBtn.Text = _loc.T("ui.detail_btn");
+        }
         UpdateModeCardVisuals();
 
         _grpDesktopTimers.Text = _loc.T("overview.desktop_timers");
@@ -1398,6 +1570,20 @@ public sealed class MainForm : Form
         _btnApply.Text = _loc.T("overview.apply_btn");
         _btnPreview.Text = _loc.T("overview.preview_btn");
         _grpLog.Text = _loc.T("overview.log_title");
+
+        _btnTweakDetail.Text = _loc.T("ui.detail_btn_long");
+        var prevCat = (_cmbTweakCategory.SelectedItem as TweakCategoryOption)?.Category;
+        _suppressUiEvents = true;
+        _cmbTweakCategory.Items.Clear();
+        _cmbTweakCategory.Items.Add(new TweakCategoryOption(null, _loc.T("tweaks.cat_all")));
+        int selectedCatIdx = 0;
+        foreach (TweakCategory cat in Enum.GetValues(typeof(TweakCategory)))
+        {
+            int idx = _cmbTweakCategory.Items.Add(new TweakCategoryOption(cat, _loc.T($"cat.{cat}")));
+            if (prevCat.HasValue && prevCat.Value == cat) selectedCatIdx = idx;
+        }
+        _cmbTweakCategory.SelectedIndex = selectedCatIdx;
+        _suppressUiEvents = false;
 
         _lvTweaks.Columns[0].Text = _loc.T("tweaks.col_name");
         _lvTweaks.Columns[1].Text = _loc.T("tweaks.col_category");
@@ -1603,12 +1789,26 @@ public sealed class MainForm : Form
         string gpuSummaryPart = discreteGpu is not null ? $" · {discreteGpu.Name}" : "";
         string reasonSummary = $"{(isLaptop ? _loc.T("hw.laptop") : _loc.T("hw.desktop"))} · {_profile.Ram.TotalGb:F0}GB · {diskTypeLabel}{gpuSummaryPart}";
         var autoSummaryItems = HardwareAdvisor.GetAutoConfigSummaryKeys(_profile, _recommendedMode)
-            .Select(k => _loc.T(k));
+            .Select(k => _loc.T(k))
+            .ToList();
         string autoSummaryLine = _loc.T("app.auto_summary_prefix", string.Join(" · ", autoSummaryItems));
-        _lblRecommendBanner.Text = $"{_loc.T("app.recommend_banner", modeName, reasonSummary)}\n{autoSummaryLine}";
+        string recLine = _loc.T("app.recommend_banner", modeName, reasonSummary);
+        _lblRecommendBanner.Text = $"{recLine}\n{autoSummaryLine}";
 
         string cpuAdvisoryKey = HardwareAdvisor.GetCpuAdvisoryKey(_profile.Cpu.ArchitectureClass) ?? "advisory.cpu_standard";
-        _lblCpuAdvisory.Text = _loc.T(cpuAdvisoryKey);
+        string cpuAdvisoryText = _loc.T(cpuAdvisoryKey);
+        _lblCpuAdvisory.Text = cpuAdvisoryText;
+
+        _btnSmartRec.Text = _loc.T("ui.smart_rec_pill", modeName);
+        _smartRecDetailLines = new List<string> { recLine };
+        foreach (var item in autoSummaryItems)
+        {
+            _smartRecDetailLines.Add($"• {item}");
+        }
+        if (!string.IsNullOrWhiteSpace(cpuAdvisoryText))
+        {
+            _smartRecDetailLines.Add(cpuAdvisoryText);
+        }
         UpdateModeCardVisuals();
     }
 
@@ -1658,21 +1858,42 @@ public sealed class MainForm : Form
         _lvTweaks.BeginUpdate();
         _lvTweaks.Items.Clear();
 
+        string query = (_txtTweakSearch?.Text ?? string.Empty).Trim();
+        TweakCategory? selectedCat = (_cmbTweakCategory?.SelectedItem as TweakCategoryOption)?.Category;
+        Color primaryFg = IosPalette.TextPrimary(_settings.DarkMode);
+        Color mutedFg = IosPalette.TextSecondary(_settings.DarkMode);
+
         foreach (var eval in _evaluatedTweaks)
         {
-            string title = _loc.T(eval.Definition.TitleKey);
-            if (!eval.IsApplicable) title = _loc.T("tweaks.na_prefix") + title;
+            if (selectedCat.HasValue && eval.Definition.Category != selectedCat.Value)
+            {
+                continue;
+            }
 
-            string reason = eval.ReasonKey is not null ? _loc.T(eval.ReasonKey) : _loc.T(eval.Definition.DescriptionKey);
+            string rawTitle = _loc.T(eval.Definition.TitleKey);
+            string title = eval.IsApplicable ? rawTitle : _loc.T("tweaks.na_prefix") + rawTitle;
+            string catName = _loc.T($"cat.{eval.Definition.Category}");
+            string desc = _loc.T(eval.Definition.DescriptionKey);
+            string reason = eval.ReasonKey is not null ? _loc.T(eval.ReasonKey) : desc;
             if (eval.WarningKey is not null) reason = $"{_loc.T(eval.WarningKey)} {reason}";
+
+            if (query.Length > 0 &&
+                rawTitle.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                catName.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                desc.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                reason.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0 &&
+                eval.Definition.Id.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                continue;
+            }
 
             var item = new ListViewItem(title)
             {
                 Checked = _tweakCheckedState.TryGetValue(eval.Definition.Id, out bool ck) && ck,
                 Tag = eval,
-                ForeColor = eval.IsApplicable ? Color.FromArgb(15, 23, 42) : Color.FromArgb(148, 163, 184)
+                ForeColor = eval.IsApplicable ? primaryFg : mutedFg
             };
-            item.SubItems.Add(_loc.T($"cat.{eval.Definition.Category}"));
+            item.SubItems.Add(catName);
             item.SubItems.Add(_loc.T($"risk.{eval.Definition.Risk}"));
             item.SubItems.Add(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no"));
             item.SubItems.Add(reason);
@@ -1681,6 +1902,25 @@ public sealed class MainForm : Form
 
         _lvTweaks.EndUpdate();
         _suppressUiEvents = false;
+    }
+
+    private void JumpToForceHibernateTweak()
+    {
+        _ = NavigateToAsync("tweaks");
+        _suppressUiEvents = true;
+        if (_cmbTweakCategory.Items.Count > 0) _cmbTweakCategory.SelectedIndex = 0;
+        _suppressUiEvents = false;
+        _txtTweakSearch.Text = "hibernate";
+        foreach (ListViewItem item in _lvTweaks.Items)
+        {
+            if (item.Tag is EvaluatedTweak eval && eval.Definition.Id == "pwr_laptop_force_hibernate_disable_sleep")
+            {
+                item.Selected = true;
+                item.EnsureVisible();
+                break;
+            }
+        }
+        _lvTweaks.Focus();
     }
 
     private async Task RunApplyAsync(bool forceDryRun)
@@ -2331,6 +2571,11 @@ public sealed class MainForm : Form
     }
 
     private sealed record TrayDisplayOption(TrayDisplayMode Mode, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private sealed record TweakCategoryOption(TweakCategory? Category, string Label)
     {
         public override string ToString() => Label;
     }

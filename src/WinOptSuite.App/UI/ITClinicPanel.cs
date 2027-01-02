@@ -17,6 +17,7 @@ public sealed class ITClinicPanel : UserControl
     private readonly Func<Task<(HardwareProfile? Hardware, LiveSystemSnapshot Live, int StartupCount, string Version)>> _getReportContextAsync;
     private readonly Action _onExportProfile;
     private readonly Action _onImportProfile;
+    private readonly Action? _onJumpToForceHibernate;
 
     private bool _isBusy;
 
@@ -79,6 +80,7 @@ public sealed class ITClinicPanel : UserControl
     private GroupBox _grpCrash = null!;
     private Button _btnCrashScan = null!;
     private Button _btnSleepStudy = null!;
+    private Button _btnQuickHibernate = null!;
     private ListView _lvCrashes = null!;
     private GroupBox _grpFileLock = null!;
     private TextBox _txtLockFile = null!;
@@ -98,7 +100,8 @@ public sealed class ITClinicPanel : UserControl
         Func<bool> isAdmin,
         Func<Task<(HardwareProfile? Hardware, LiveSystemSnapshot Live, int StartupCount, string Version)>> getReportContextAsync,
         Action onExportProfile,
-        Action onImportProfile)
+        Action onImportProfile,
+        Action? onJumpToForceHibernate = null)
     {
         _clinic = clinic;
         _loc = loc;
@@ -106,6 +109,7 @@ public sealed class ITClinicPanel : UserControl
         _getReportContextAsync = getReportContextAsync;
         _onExportProfile = onExportProfile;
         _onImportProfile = onImportProfile;
+        _onJumpToForceHibernate = onJumpToForceHibernate;
 
         Dock = DockStyle.Fill;
         BuildUi();
@@ -409,9 +413,12 @@ public sealed class ITClinicPanel : UserControl
         var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
         _btnCrashScan = MakeBtn(Color.FromArgb(220, 38, 38));
         _btnSleepStudy = MakeBtn(Color.FromArgb(14, 116, 144));
+        _btnQuickHibernate = MakeBtn(Color.FromArgb(88, 86, 214));
         _btnCrashScan.Click += async (_, _) => await ScanCrashesAsync();
         _btnSleepStudy.Click += async (_, _) => await RunSleepStudyAsync();
-        cBar.Controls.AddRange(new Control[] { _btnCrashScan, _btnSleepStudy });
+        _btnQuickHibernate.Click += (_, _) => _onJumpToForceHibernate?.Invoke();
+        _btnQuickHibernate.Visible = _onJumpToForceHibernate is not null;
+        cBar.Controls.AddRange(new Control[] { _btnCrashScan, _btnSleepStudy, _btnQuickHibernate });
         cLayout.Controls.Add(cBar, 0, 0);
 
         _lvCrashes = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
@@ -549,6 +556,7 @@ public sealed class ITClinicPanel : UserControl
         _grpCrash.Text = _loc.T("clinic.crash_group");
         _btnCrashScan.Text = _loc.T("clinic.crash_scan_btn");
         _btnSleepStudy.Text = _loc.T("clinic.sleep_study_btn");
+        _btnQuickHibernate.Text = _loc.T("clinic.quick_hibernate_btn");
         _lvCrashes.Columns[0].Text = _loc.T("clinic.crash_col_time");
         _lvCrashes.Columns[1].Text = _loc.T("clinic.crash_col_src");
         _lvCrashes.Columns[2].Text = _loc.T("clinic.crash_col_code");

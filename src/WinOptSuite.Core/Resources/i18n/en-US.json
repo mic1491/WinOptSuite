@@ -499,5 +499,20 @@
   "tweak.pwr_laptop_force_hibernate_disable_sleep.title": "Laptop Force Hibernate & Disable Sleep (Fix S0 Drain / Overheat)",
   "tweak.pwr_laptop_force_hibernate_disable_sleep.desc": "Enables hibernation, routes Lid Close / Power / Sleep buttons and idle timers to Hibernate, disables Sleep idle timeout, and hides Sleep from Start Menu (100% reversible).",
   "reason.laptop_force_hibernate_opt": "Optional for laptops: enable if Modern Standby (S0) causes battery drain, overheating, or wake black-screen",
-  "clinic.sleep_study_btn": "SleepStudy Diagnostic Report"
+  "clinic.sleep_study_btn": "SleepStudy Diagnostic Report",
+  "clinic.quick_hibernate_btn": "Force Hibernate / Disable Sleep",
+  "ui.detail_btn": "ⓘ Info",
+  "ui.detail_btn_long": "ⓘ Details",
+  "ui.detail_ok": "Got it",
+  "ui.detail_badge_smart": "Smart Hardware Recommendation",
+  "ui.detail_badge_hw": "Hardware Specification",
+  "ui.detail_badge_mode": "Optimization Mode Details",
+  "ui.detail_badge_tweak": "Tweak Details",
+  "ui.smart_rec_pill": "✨ Recommended: {0} ⓘ",
+  "ui.mode_detail_count": "Auto-selects {0} reversible optimizations for this PC",
+  "tweaks.cat_all": "All Categories",
+  "mode.laptop8gb.short": "Smooth 8GB RAM · Keeps Hibernate",
+  "mode.desktop.short": "Full Speed · Clean Windows",
+  "mode.esports.short": "Stable 1% Low FPS · Low Ping",
+  "mode.safe.short": "Conservative · Zero-Risk Only"
 }

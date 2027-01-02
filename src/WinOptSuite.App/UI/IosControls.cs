@@ -8,16 +8,16 @@ namespace WinOptSuite.App.UI;
 [SupportedOSPlatform("windows")]
 public static class IosPalette
 {
-    public static Color Canvas(bool dark) => dark ? Color.FromArgb(0, 0, 0) : Color.FromArgb(242, 242, 247);
-    public static Color Sidebar(bool dark) => dark ? Color.FromArgb(24, 24, 26) : Color.FromArgb(246, 246, 250);
-    public static Color Card(bool dark) => dark ? Color.FromArgb(28, 28, 30) : Color.White;
-    public static Color CardSelected(bool dark) => dark ? Color.FromArgb(20, 42, 72) : Color.FromArgb(234, 244, 255);
-    public static Color Hairline(bool dark) => dark ? Color.FromArgb(56, 56, 58) : Color.FromArgb(226, 226, 232);
-    public static Color TextPrimary(bool dark) => dark ? Color.FromArgb(245, 245, 247) : Color.FromArgb(28, 28, 30);
-    public static Color TextSecondary(bool dark) => dark ? Color.FromArgb(152, 152, 157) : Color.FromArgb(110, 110, 115);
-    public static Color SecondaryFill(bool dark) => dark ? Color.FromArgb(44, 44, 46) : Color.FromArgb(229, 229, 234);
-    public static Color SegmentTrack(bool dark) => dark ? Color.FromArgb(36, 36, 38) : Color.FromArgb(229, 229, 234);
-    public static Color InputBg(bool dark) => dark ? Color.FromArgb(36, 36, 38) : Color.White;
+    public static Color Canvas(bool dark) => dark ? Color.FromArgb(14, 21, 37) : Color.FromArgb(234, 241, 251);
+    public static Color Sidebar(bool dark) => dark ? Color.FromArgb(19, 28, 48) : Color.FromArgb(224, 235, 250);
+    public static Color Card(bool dark) => dark ? Color.FromArgb(27, 39, 64) : Color.FromArgb(247, 250, 255);
+    public static Color CardSelected(bool dark) => dark ? Color.FromArgb(24, 54, 96) : Color.FromArgb(228, 242, 255);
+    public static Color Hairline(bool dark) => dark ? Color.FromArgb(49, 66, 98) : Color.FromArgb(199, 216, 242);
+    public static Color TextPrimary(bool dark) => dark ? Color.FromArgb(245, 248, 255) : Color.FromArgb(15, 23, 42);
+    public static Color TextSecondary(bool dark) => dark ? Color.FromArgb(160, 176, 204) : Color.FromArgb(90, 106, 130);
+    public static Color SecondaryFill(bool dark) => dark ? Color.FromArgb(37, 52, 82) : Color.FromArgb(219, 231, 248);
+    public static Color SegmentTrack(bool dark) => dark ? Color.FromArgb(22, 33, 56) : Color.FromArgb(216, 229, 247);
+    public static Color InputBg(bool dark) => dark ? Color.FromArgb(24, 35, 58) : Color.FromArgb(250, 252, 255);
 
     public static Color Blue(bool dark) => dark ? Color.FromArgb(10, 132, 255) : Color.FromArgb(0, 122, 255);
     public static Color Green(bool dark) => dark ? Color.FromArgb(48, 209, 88) : Color.FromArgb(52, 199, 89);
@@ -42,11 +42,48 @@ public static class IosPalette
 }
 
 [SupportedOSPlatform("windows")]
+public sealed class GlassSidebarPanel : Panel
+{
+    private bool _isDark;
+    public bool IsDark
+    {
+        get => _isDark;
+        set { _isDark = value; Invalidate(); }
+    }
+
+    public GlassSidebarPanel()
+    {
+        DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        var rect = ClientRectangle;
+        if (rect.Width <= 0 || rect.Height <= 0) return;
+
+        Color top = _isDark ? Color.FromArgb(22, 34, 60) : Color.FromArgb(218, 234, 254);
+        Color mid = _isDark ? Color.FromArgb(17, 25, 45) : Color.FromArgb(232, 236, 252);
+        Color bot = _isDark ? Color.FromArgb(13, 22, 38) : Color.FromArgb(222, 242, 248);
+
+        using var brush = new LinearGradientBrush(rect, top, bot, 65f);
+        var blend = new ColorBlend
+        {
+            Colors = new[] { top, mid, bot },
+            Positions = new[] { 0f, 0.52f, 1f }
+        };
+        brush.InterpolationColors = blend;
+        e.Graphics.FillRectangle(brush, rect);
+    }
+}
+
+[SupportedOSPlatform("windows")]
 public sealed class IosCardPanel : Panel
 {
-    public int CornerRadius { get; set; } = 12;
-    public Color FillColor { get; set; } = Color.White;
-    public Color BorderColor { get; set; } = Color.FromArgb(226, 226, 232);
+    public int CornerRadius { get; set; } = 14;
+    public Color FillColor { get; set; } = Color.FromArgb(247, 250, 255);
+    public Color BorderColor { get; set; } = Color.FromArgb(199, 216, 242);
+    public bool IsDark { get; set; }
 
     public IosCardPanel()
     {
@@ -58,15 +95,34 @@ public sealed class IosCardPanel : Panel
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
         var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-        if (rect.Width <= 0 || rect.Height <= 0) return;
+        if (rect.Width <= 1 || rect.Height <= 1) return;
 
         using var path = IosPalette.CreateRoundedRect(rect, CornerRadius);
-        using var fill = new SolidBrush(FillColor);
+
+        // Subtle vertical glass sheen gradient
+        Color topColor = IsDark
+            ? ControlPaint.Light(FillColor, 0.08f)
+            : Color.FromArgb(255, Math.Min(255, FillColor.R + 6), Math.Min(255, FillColor.G + 4), 255);
+        Color bottomColor = FillColor;
+
+        using (var fill = new LinearGradientBrush(rect, topColor, bottomColor, LinearGradientMode.Vertical))
+        {
+            g.FillPath(fill, path);
+        }
+
+        // Specular top-edge highlight (Liquid Glass rim)
+        var innerRect = new Rectangle(1, 1, Math.Max(1, rect.Width - 2), Math.Max(1, rect.Height - 2));
+        using (var innerPath = IosPalette.CreateRoundedRect(innerRect, Math.Max(1, CornerRadius - 1)))
+        using (var hiPen = new Pen(IsDark ? Color.FromArgb(36, 255, 255, 255) : Color.FromArgb(215, 255, 255, 255), 1f))
+        {
+            g.DrawPath(hiPen, innerPath);
+        }
+
         using var pen = new Pen(BorderColor, 1f);
-        e.Graphics.FillPath(fill, path);
-        e.Graphics.DrawPath(pen, path);
+        g.DrawPath(pen, path);
     }
 }
 
@@ -100,7 +156,7 @@ public sealed class IosNavButton : Button
         Height = 38;
         TextAlign = ContentAlignment.MiddleLeft;
         Padding = new Padding(12, 0, 10, 0);
-        Margin = new Padding(0, 2, 0, 2);
+        Margin = new Padding(0, 2, 0, 3);
     }
 
     protected override void OnMouseEnter(EventArgs e) { _isHovered = true; Invalidate(); base.OnMouseEnter(e); }
@@ -112,32 +168,51 @@ public sealed class IosNavButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent?.BackColor ?? IosPalette.Sidebar(_isDark));
 
-        var rect = new Rectangle(1, 1, Width - 3, Height - 3);
-        Color bg = _isActive
-            ? IosPalette.Blue(_isDark)
-            : _isHovered ? IosPalette.SecondaryFill(_isDark) : Color.Transparent;
+        var rect = new Rectangle(1, 1, Math.Max(2, Width - 3), Math.Max(2, Height - 3));
+        using var path = IosPalette.CreateRoundedRect(rect, 11);
 
-        if (bg != Color.Transparent)
+        if (_isActive)
         {
-            using var path = IosPalette.CreateRoundedRect(rect, 9);
-            using var brush = new SolidBrush(bg);
-            g.FillPath(brush, path);
+            Color c1 = _isDark ? Color.FromArgb(110, 10, 132, 255) : Color.FromArgb(62, 0, 122, 255);
+            Color c2 = _isDark ? Color.FromArgb(65, 56, 189, 248) : Color.FromArgb(42, 56, 189, 248);
+            using var grad = new LinearGradientBrush(rect, c1, c2, 35f);
+            g.FillPath(grad, path);
+
+            using var rim = new Pen(_isDark ? Color.FromArgb(135, 147, 197, 253) : Color.FromArgb(125, 0, 122, 255), 1.2f);
+            g.DrawPath(rim, path);
+        }
+        else
+        {
+            Color glassFill = _isHovered
+                ? (_isDark ? Color.FromArgb(40, 255, 255, 255) : Color.FromArgb(168, 255, 255, 255))
+                : (_isDark ? Color.FromArgb(18, 255, 255, 255) : Color.FromArgb(92, 255, 255, 255));
+            using var fill = new SolidBrush(glassFill);
+            g.FillPath(fill, path);
+
+            Color glassRim = _isDark ? Color.FromArgb(30, 255, 255, 255) : Color.FromArgb(160, 255, 255, 255);
+            using var rim = new Pen(glassRim, 1f);
+            g.DrawPath(rim, path);
         }
 
-        Color fg = _isActive ? Color.White : IosPalette.TextPrimary(_isDark);
+        Color fg = _isActive
+            ? (_isDark ? Color.FromArgb(239, 246, 255) : Color.FromArgb(0, 85, 204))
+            : IosPalette.TextPrimary(_isDark);
+
         string display = string.IsNullOrEmpty(Glyph) ? Text : $"{Glyph}  {Text}";
-        using var font = new Font(Font.FontFamily, 9.4f, _isActive ? FontStyle.Bold : FontStyle.Regular);
-        var textRect = new Rectangle(12, 0, Width - 20, Height);
-        TextRenderer.DrawText(g, display, font, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+        using var font = new Font(Font.FontFamily, 9.3f, _isActive ? FontStyle.Bold : FontStyle.Regular);
+        var textRect = new Rectangle(12, 0, Math.Max(1, Width - 20), Height);
+        TextRenderer.DrawText(g, display, font, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
     }
 }
 
 [SupportedOSPlatform("windows")]
 public sealed class IosButton : Button
 {
-    public int CornerRadius { get; set; } = 9;
+    public int CornerRadius { get; set; } = 10;
     public Color PillBackColor { get; set; } = Color.FromArgb(0, 122, 255);
     public Color PillForeColor { get; set; } = Color.White;
+    public bool IsGlass { get; set; }
+    public bool IsDark { get; set; }
     private bool _isHovered;
 
     public IosButton()
@@ -179,16 +254,34 @@ public sealed class IosButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent?.BackColor ?? SystemColors.Control);
 
-        var rect = new Rectangle(0, 0, Width - 1, Height - 1);
-        Color baseColor = Enabled ? PillBackColor : Color.FromArgb(142, 142, 147);
-        if (Enabled && _isHovered)
-        {
-            baseColor = ControlPaint.Light(baseColor, 0.12f);
-        }
-
+        var rect = new Rectangle(0, 0, Math.Max(2, Width - 1), Math.Max(2, Height - 1));
         using var path = IosPalette.CreateRoundedRect(rect, CornerRadius);
-        using var brush = new SolidBrush(baseColor);
-        g.FillPath(brush, path);
+
+        Color textColor;
+        if (IsGlass)
+        {
+            Color tint = PillBackColor;
+            int alpha = _isHovered ? (IsDark ? 72 : 95) : (IsDark ? 42 : 52);
+            using var fill = new SolidBrush(Color.FromArgb(alpha, tint.R, tint.G, tint.B));
+            g.FillPath(fill, path);
+
+            Color rimColor = IsDark ? Color.FromArgb(85, 255, 255, 255) : Color.FromArgb(145, Math.Min(255, tint.R + 40), Math.Min(255, tint.G + 40), Math.Min(255, tint.B + 40));
+            using var rim = new Pen(rimColor, 1f);
+            g.DrawPath(rim, path);
+
+            textColor = PillForeColor;
+        }
+        else
+        {
+            Color baseColor = Enabled ? PillBackColor : Color.FromArgb(142, 142, 147);
+            if (Enabled && _isHovered)
+            {
+                baseColor = ControlPaint.Light(baseColor, 0.12f);
+            }
+            using var brush = new SolidBrush(baseColor);
+            g.FillPath(brush, path);
+            textColor = Enabled ? PillForeColor : Color.FromArgb(229, 229, 234);
+        }
 
         var textRect = new Rectangle(4, 0, Math.Max(1, Width - 8), Height);
         TextRenderer.DrawText(
@@ -196,7 +289,106 @@ public sealed class IosButton : Button
             Text,
             Font,
             textRect,
-            Enabled ? PillForeColor : Color.FromArgb(229, 229, 234),
+            textColor,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+    }
+}
+
+[SupportedOSPlatform("windows")]
+public static class GlassDetailDialog
+{
+    public static void Show(IWin32Window owner, string badge, string title, IEnumerable<string> bulletLines, bool dark, string okText)
+    {
+        using var dlg = new Form
+        {
+            Text = title,
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MaximizeBox = false,
+            MinimizeBox = false,
+            ShowInTaskbar = false,
+            Width = 500,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(18),
+            BackColor = IosPalette.Canvas(dark),
+            ForeColor = IosPalette.TextPrimary(dark),
+            Font = new Font("Microsoft JhengHei UI", 9.5f)
+        };
+
+        var card = new IosCardPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            IsDark = dark,
+            FillColor = IosPalette.Card(dark),
+            BorderColor = IosPalette.Hairline(dark),
+            Padding = new Padding(18, 14, 18, 14)
+        };
+
+        var stack = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            BackColor = Color.Transparent
+        };
+
+        var lblBadge = new Label
+        {
+            AutoSize = true,
+            Text = badge,
+            ForeColor = IosPalette.Blue(dark),
+            Font = new Font(dlg.Font.FontFamily, 8.5f, FontStyle.Bold),
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 0, 0, 4)
+        };
+
+        var lblTitle = new Label
+        {
+            AutoSize = true,
+            MaximumSize = new Size(430, 0),
+            Text = title,
+            ForeColor = IosPalette.TextPrimary(dark),
+            Font = new Font(dlg.Font.FontFamily, 12f, FontStyle.Bold),
+            BackColor = Color.Transparent,
+            Margin = new Padding(0, 0, 0, 10)
+        };
+
+        stack.Controls.Add(lblBadge);
+        stack.Controls.Add(lblTitle);
+
+        foreach (var line in bulletLines.Where(l => !string.IsNullOrWhiteSpace(l)))
+        {
+            var lblLine = new Label
+            {
+                AutoSize = true,
+                MaximumSize = new Size(430, 0),
+                Text = $"• {line}",
+                ForeColor = IosPalette.TextSecondary(dark),
+                Font = new Font(dlg.Font.FontFamily, 9.2f),
+                BackColor = Color.Transparent,
+                Margin = new Padding(0, 0, 0, 6)
+            };
+            stack.Controls.Add(lblLine);
+        }
+
+        var btnOk = new IosButton
+        {
+            Text = okText,
+            PillBackColor = IosPalette.Blue(dark),
+            PillForeColor = Color.White,
+            Margin = new Padding(0, 10, 0, 0)
+        };
+        btnOk.Click += (_, _) => dlg.Close();
+        stack.Controls.Add(btnOk);
+
+        card.Controls.Add(stack);
+        dlg.Controls.Add(card);
+        dlg.AcceptButton = btnOk;
+        dlg.CancelButton = btnOk;
+        ThemeManager.ApplyWindowBackdrop(dlg, dark);
+        dlg.ShowDialog(owner);
     }
 }

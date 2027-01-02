@@ -2,6 +2,14 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v3.0.0] - 2027-01-02 — Liquid Glass Minimalist Edition
+### Changed / UI Redesign
+- **Windows 11 Liquid Glass & Native DWM Acrylic**: Enabled native DWM Acrylic backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`), rounded window corners (`DWMWA_WINDOW_CORNER_PREFERENCE`), frosted-glass sidebar (`GlassSidebarPanel`), specular-highlight glass cards (`IosCardPanel`), and translucent frosted-glass left menu & footer pills (`IosNavButton` / `IosButton`).
+- **Minimalist Information Hierarchy (Big Titles + `ⓘ 詳細說明` Popups)**: Removed permanent text-heavy recommendation banners and multi-line card paragraphs; hardware cards, optimization mode cards, the top-right Smart Recommendation pill (`✨ 推薦：... ⓘ`), and tweak rows now display clean big titles with short 1-line subtitles, and open a frosted-glass detail dialog (`GlassDetailDialog`) on demand.
+### Added
+- **Tweaks Search & Category Filter**: Added instant keyword search, category filter dropdown, `ⓘ 詳細說明` button, and double-click detail popup in `⚡ 進階項目`, making it effortless to find any of the 55+ optimizations (such as `筆電強制改用休眠・停用睡眠`).
+- **Quick Force-Hibernate Shortcut**: Added a one-click `強制休眠・停用睡眠` shortcut button right beside `睡眠健檢報告 (SleepStudy)` in **IT Clinic -> Crash Diag / Unlock / Hosts**.
+
 ## [v2.0.2] - 2027-01-01 — Laptop Force-Hibernate & SleepStudy Diagnostics
 ### Added
 - **Laptop Force-Hibernate & Disable Sleep (`pwr_laptop_force_hibernate_disable_sleep`)**: Optional laptop-only, 100% reversible tweak that cures Modern Standby (S0) battery drain, overheating, and wake black-screens — enables Hibernation, routes Lid Close / Power Button / Sleep Button / idle timeouts to Hibernate, disables Sleep idle timeout (`0`), and hides Sleep from the Start Menu. Full original AC/DC and Start Menu state is backed up for one-click restore.

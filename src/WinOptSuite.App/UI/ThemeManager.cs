@@ -9,21 +9,36 @@ namespace WinOptSuite.App.UI;
 public static class ThemeManager
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
+    private const int DwmwaWindowCornerPreference = 33;
+    private const int DwmwaSystemBackdropType = 38;
+    private const int DwmwcpRound = 2;
+    private const int DwmsbtTransientWindow = 3; // Windows 11 Acrylic frosted glass
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
-    public static void ApplyTheme(Form form, bool dark)
+    public static void ApplyWindowBackdrop(Form form, bool dark)
     {
         try
         {
             int useDark = dark ? 1 : 0;
             _ = DwmSetWindowAttribute(form.Handle, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
+
+            int corner = DwmwcpRound;
+            _ = DwmSetWindowAttribute(form.Handle, DwmwaWindowCornerPreference, ref corner, sizeof(int));
+
+            int backdrop = DwmsbtTransientWindow;
+            _ = DwmSetWindowAttribute(form.Handle, DwmwaSystemBackdropType, ref backdrop, sizeof(int));
         }
         catch
         {
-            // Older Windows 10 builds may ignore attribute 20 safely.
+            // Older Windows 10 builds safely ignore Win11 DWM attributes.
         }
+    }
+
+    public static void ApplyTheme(Form form, bool dark)
+    {
+        ApplyWindowBackdrop(form, dark);
 
         Color canvas = IosPalette.Canvas(dark);
         Color sidebar = IosPalette.Sidebar(dark);
@@ -56,6 +71,10 @@ public static class ThemeManager
 
             switch (c)
             {
+                case GlassSidebarPanel gsp:
+                    gsp.IsDark = dark;
+                    gsp.BackColor = sidebar;
+                    break;
                 case Panel p when tag == "sidebar":
                     p.BackColor = sidebar;
                     break;
@@ -69,6 +88,7 @@ public static class ThemeManager
                     p.BackColor = IosPalette.SegmentTrack(dark);
                     break;
                 case IosCardPanel icp:
+                    icp.IsDark = dark;
                     if (tag != "mode_card")
                     {
                         icp.FillColor = card;
@@ -78,6 +98,20 @@ public static class ThemeManager
                     break;
                 case IosNavButton nav:
                     nav.IsDark = dark;
+                    break;
+                case IosButton ib when ib.IsGlass:
+                    ib.IsDark = dark;
+                    if (tag == "glass_neutral")
+                    {
+                        ib.PillBackColor = dark ? Color.White : Color.White;
+                        ib.PillForeColor = textPrimary;
+                    }
+                    else if (tag == "glass_accent")
+                    {
+                        ib.PillBackColor = IosPalette.Blue(dark);
+                        ib.PillForeColor = dark ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204);
+                    }
+                    ib.Invalidate();
                     break;
                 case TabPage tp:
                     tp.BackColor = canvas;
