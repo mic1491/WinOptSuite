@@ -17,6 +17,8 @@ public sealed class MainForm : Form
     private readonly TrayApplicationContext _trayContext;
     private readonly IHardwareDetector _hardwareDetector;
     private readonly TweakExecutionEngine _engine;
+    private readonly IRegistryService _registryService;
+    private readonly IServiceControlService _serviceControl;
     private readonly IBackupStore _backupStore;
     private readonly ISettingsStore _settingsStore;
     private readonly IStartupManager _startupManager;
@@ -34,19 +36,24 @@ public sealed class MainForm : Form
     private OptimizationMode _selectedMode = OptimizationMode.Safe;
     private OptimizationMode _recommendedMode = OptimizationMode.Safe;
     private readonly Dictionary<string, bool> _tweakCheckedState = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, TweakCurrentState> _tweakStates = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<EvaluatedTweak> _evaluatedTweaks = Array.Empty<EvaluatedTweak>();
     private IReadOnlyList<StartupItem> _startupItems = Array.Empty<StartupItem>();
     private IReadOnlyList<InstalledAppxItem> _appxItems = Array.Empty<InstalledAppxItem>();
     private List<TweakChangeRecord> _historyRecords = new();
     private LiveSystemSnapshot? _lastMonitorSnapshot;
     private UpdateCheckResult? _latestAvailableUpdate;
+    private SystemHealthAssessment? _healthAssessment;
+    private int _recentCrashCount;
 
     private readonly System.Windows.Forms.Timer _monitorTimer = new() { Interval = 2000 };
+    private CancellationTokenSource? _toolsCts;
     private bool _suppressUiEvents;
     private bool _isBusy;
     private bool _isMonitorPolling;
     private bool _isToolRunning;
     private bool _isUpdating;
+    private bool _isLogExpanded;
 
     // Sidebar & Page Header
     private Label _lblTitle = null!;
@@ -81,48 +88,60 @@ public sealed class MainForm : Form
     private Panel _tabHistory = null!;
     private ITClinicPanel _clinicPanel = null!;
 
-    // Overview hardware cards
+    // Overview health score strip + hardware cards
+    private IosCardPanel _healthCard = null!;
+    private Label _lblHealthScore = null!;
+    private IosProgressBar _pbHealthScore = null!;
+    private IosButton _btnHealthDetails = null!;
     private readonly Dictionary<string, (Label Title, Label Value, Label Sub)> _hwCards = new();
 
     // Live Monitor tab controls
     private Label _lblMonitorNote = null!;
     private readonly Dictionary<string, (Label Title, Label Value, Label Sub)> _monCards = new();
-    private GroupBox _grpDrives = null!;
+    private IosSectionCard _grpDrives = null!;
     private ListView _lvDrives = null!;
-    private GroupBox _grpDiskHealth = null!;
+    private IosSectionCard _grpDiskHealth = null!;
     private ListView _lvDiskHealth = null!;
     private Button _btnRefreshHealth = null!;
 
     // Maintenance & Network Tools tab controls
-    private GroupBox _grpToolsWu = null!;
+    private Panel _toolsBusyBar = null!;
+    private IosProgressBar _pbToolsBusy = null!;
+    private IosButton _btnToolsCancel = null!;
+    private IosSectionCard _grpToolsWu = null!;
     private Label _lblToolsWuDesc = null!;
     private Button _btnToolsWuReset = null!;
-    private GroupBox _grpToolsDns = null!;
+    private IosSectionCard _grpToolsDns = null!;
     private Button _btnDnsCf = null!;
     private Button _btnDnsGoogle = null!;
     private Button _btnDnsQuad9 = null!;
     private Button _btnDnsDhcp = null!;
     private Button _btnDnsFlush = null!;
-    private GroupBox _grpToolsRepair = null!;
+    private Button _btnNetReset = null!;
+    private IosSectionCard _grpToolsRepair = null!;
     private Label _lblToolsRepairDesc = null!;
     private Button _btnRunDism = null!;
     private Button _btnRunSfc = null!;
-    private GroupBox _grpToolsLog = null!;
+    private IosSectionCard _grpToolsLog = null!;
     private TextBox _txtToolsLog = null!;
 
-    // Overview mode cards
+    // Overview mode cards & collapsible log drawer
     private readonly Dictionary<OptimizationMode, (IosCardPanel Card, Label Badge, Label Title, Label Desc, IosButton Btn)> _modeCards = new();
     private readonly Dictionary<OptimizationMode, IosButton> _modeInfoButtons = new();
-    private GroupBox _grpDesktopTimers = null!;
+    private IosSectionCard _grpDesktopTimers = null!;
     private Label _lblMonitorTimeout = null!;
     private Label _lblSleepTimeout = null!;
     private NumericUpDown _numMonitorTimeout = null!;
     private NumericUpDown _numSleepTimeout = null!;
-    private CheckBox _chkCreateRestorePoint = null!;
-    private CheckBox _chkDryRun = null!;
+    private IosToggleSwitch _chkCreateRestorePoint = null!;
+    private IosToggleSwitch _chkDryRun = null!;
     private Button _btnApply = null!;
     private Button _btnPreview = null!;
-    private GroupBox _grpLog = null!;
+    private TableLayoutPanel _overviewLayout = null!;
+    private IosCardPanel _grpLog = null!;
+    private Label _lblLogSummary = null!;
+    private IosButton _btnToggleLog = null!;
+    private Panel _logBodyPanel = null!;
     private TextBox _txtLog = null!;
 
     // Tweaks tab
@@ -150,28 +169,28 @@ public sealed class MainForm : Form
 
     // Tray tab
     private Label _lblCpuLive = null!;
-    private ProgressBar _pbCpu = null!;
+    private IosProgressBar _pbCpu = null!;
     private Label _lblRamLive = null!;
-    private ProgressBar _pbRam = null!;
+    private IosProgressBar _pbRam = null!;
     private Button _btnCleanNow = null!;
     private Label _lblLastClean = null!;
     private Label _lblHighRamAdvisory = null!;
     private Label _lblTrayDisplayMode = null!;
     private ComboBox _cmbTrayDisplayMode = null!;
-    private CheckBox _chkEnableScheduled = null!;
+    private IosToggleSwitch _chkEnableScheduled = null!;
     private Label _lblIntervalMin = null!;
     private NumericUpDown _numIntervalMin = null!;
-    private CheckBox _chkEnableThreshold = null!;
+    private IosToggleSwitch _chkEnableThreshold = null!;
     private Label _lblThresholdPct = null!;
     private NumericUpDown _numThresholdPct = null!;
     private Label _lblCooldownMin = null!;
     private NumericUpDown _numCooldownMin = null!;
-    private CheckBox _chkCleanStandby = null!;
-    private CheckBox _chkAutostartHidden = null!;
-    private CheckBox _chkMinimizeOnClose = null!;
-    private CheckBox _chkLaptopAutoPower = null!;
-    private CheckBox _chkEnableHealthAlerts = null!;
-    private CheckBox _chkEnableGameFocus = null!;
+    private IosToggleSwitch _chkCleanStandby = null!;
+    private IosToggleSwitch _chkAutostartHidden = null!;
+    private IosToggleSwitch _chkMinimizeOnClose = null!;
+    private IosToggleSwitch _chkLaptopAutoPower = null!;
+    private IosToggleSwitch _chkEnableHealthAlerts = null!;
+    private IosToggleSwitch _chkEnableGameFocus = null!;
     private Button _btnSaveTray = null!;
 
     // History tab
@@ -186,6 +205,8 @@ public sealed class MainForm : Form
         TrayApplicationContext trayContext,
         IHardwareDetector hardwareDetector,
         TweakExecutionEngine engine,
+        IRegistryService registryService,
+        IServiceControlService serviceControl,
         IBackupStore backupStore,
         ISettingsStore settingsStore,
         IStartupManager startupManager,
@@ -202,6 +223,8 @@ public sealed class MainForm : Form
         _trayContext = trayContext;
         _hardwareDetector = hardwareDetector;
         _engine = engine;
+        _registryService = registryService;
+        _serviceControl = serviceControl;
         _backupStore = backupStore;
         _settingsStore = settingsStore;
         _startupManager = startupManager;
@@ -248,6 +271,7 @@ public sealed class MainForm : Form
             ApplyFontForLocale(_loc.CurrentLanguage);
             ApplyLocalization();
             RefreshHardwareDisplay();
+            UpdateHealthScoreCard();
             RebuildTweakListView();
             RebuildStartupListView();
             RebuildAppxListView();
@@ -259,7 +283,12 @@ public sealed class MainForm : Form
         };
 
         FormClosing += OnMainFormClosing;
-        FormClosed += (_, _) => _monitorTimer.Stop();
+        FormClosed += (_, _) =>
+        {
+            _monitorTimer.Stop();
+            _toolsCts?.Cancel();
+            _toolsCts?.Dispose();
+        };
         Shown += async (_, _) =>
         {
             // Fast startup: run independent background scans concurrently instead of serially.
@@ -267,6 +296,8 @@ public sealed class MainForm : Form
                 RefreshHardwareAsync(applyRecommendedMode: true),
                 RefreshStartupAsync(),
                 SyncAutostartCheckboxAsync());
+            // Refresh live tweak states & recent crash count in background for Health Score + Tweaks status column
+            _ = RefreshPostStartupDiagnosticsAsync();
             // Defer the network update check so it never competes with first paint.
             await Task.Delay(3000);
             if (!IsDisposed)
@@ -495,24 +526,25 @@ public sealed class MainForm : Form
             Padding = new Padding(0, 4, 0, 4)
         };
 
-        (string Key, string Glyph)[] navSpec =
+        (string Key, string Glyph, string Fluent)[] navSpec =
         {
-            ("overview", "🏠"),
-            ("tweaks",   "⚡"),
-            ("monitor",  "📊"),
-            ("clinic",   "🩺"),
-            ("tools",    "🛠"),
-            ("startup",  "🚀"),
-            ("appx",     "🧹"),
-            ("tray",     "📌"),
-            ("history",  "⏪")
+            ("overview", "🏠", "\uE80F"),
+            ("tweaks",   "⚡", "\uE945"),
+            ("monitor",  "📊", "\uE9D9"),
+            ("clinic",   "🩺", "\uE95E"),
+            ("tools",    "🛠", "\uE90F"),
+            ("startup",  "🚀", "\uE7FC"),
+            ("appx",     "🧹", "\uE74D"),
+            ("tray",     "📌", "\uE718"),
+            ("history",  "⏪", "\uE81C")
         };
 
-        foreach (var (key, glyph) in navSpec)
+        foreach (var (key, glyph, fluent) in navSpec)
         {
             var navBtn = new IosNavButton
             {
                 Glyph = glyph,
+                FluentGlyph = fluent,
                 Width = 204,
                 IsDark = _settings.DarkMode,
                 IsActive = key == _activePageKey
@@ -831,10 +863,10 @@ public sealed class MainForm : Form
         string[] keys = { "cpu", "ram", "gpu", "net", "disk_io", "battery" };
         for (int i = 0; i < keys.Length; i++)
         {
-            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 12, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
-            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = Color.FromArgb(100, 116, 139), Font = new Font(Font.FontFamily, 8.4f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
-            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = Color.FromArgb(15, 23, 42), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
-            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(71, 85, 105), Font = new Font(Font.FontFamily, 8.2f), AutoEllipsis = true, BackColor = Color.Transparent };
+            var card = new IosCardPanel { Dock = DockStyle.Fill, CornerRadius = 14, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(4) };
+            var lblT = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.4f, FontStyle.Bold), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var lblV = new Label { Dock = DockStyle.Top, AutoSize = true, ForeColor = IosPalette.TextPrimary(false), Font = new Font(Font.FontFamily, 9.8f, FontStyle.Bold), AutoEllipsis = true, BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 2) };
+            var lblS = new Label { Dock = DockStyle.Fill, ForeColor = IosPalette.TextSecondary(false), Font = new Font(Font.FontFamily, 8.2f), AutoEllipsis = true, BackColor = Color.Transparent };
             card.Controls.Add(lblS);
             card.Controls.Add(lblV);
             card.Controls.Add(lblT);
@@ -843,8 +875,8 @@ public sealed class MainForm : Form
         }
         layout.Controls.Add(grid, 0, 1);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(2, 2, 2, 4) };
-        _btnRefreshHealth = MakeToolbarButton(Color.FromArgb(14, 116, 144));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(2, 2, 2, 4), BackColor = Color.Transparent };
+        _btnRefreshHealth = IosPalette.CreatePrimaryButton(_settings.DarkMode);
         _btnRefreshHealth.Click += async (_, _) => await PollLiveMonitorAsync(forceSlowRefresh: true);
         bar.Controls.Add(_btnRefreshHealth);
         layout.Controls.Add(bar, 0, 2);
@@ -853,24 +885,24 @@ public sealed class MainForm : Form
         bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 42f));
         bottomSplit.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 58f));
 
-        _grpDrives = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
-        _lvDrives = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _grpDrives = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 6, 0) };
+        _lvDrives = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvDrives.Columns.Add("", 110);
         _lvDrives.Columns.Add("", 90);
         _lvDrives.Columns.Add("", 90);
         _lvDrives.Columns.Add("", 70);
-        _grpDrives.Controls.Add(_lvDrives);
+        _grpDrives.Content.Controls.Add(_lvDrives);
         bottomSplit.Controls.Add(_grpDrives, 0, 0);
 
-        _grpDiskHealth = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
-        _lvDiskHealth = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _grpDiskHealth = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _lvDiskHealth = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvDiskHealth.Columns.Add("", 175);
         _lvDiskHealth.Columns.Add("", 58);
         _lvDiskHealth.Columns.Add("", 76);
         _lvDiskHealth.Columns.Add("", 60);
         _lvDiskHealth.Columns.Add("", 82);
         _lvDiskHealth.Columns.Add("", 78);
-        _grpDiskHealth.Controls.Add(_lvDiskHealth);
+        _grpDiskHealth.Content.Controls.Add(_lvDiskHealth);
         bottomSplit.Controls.Add(_grpDiskHealth, 1, 0);
 
         layout.Controls.Add(bottomSplit, 0, 3);
@@ -880,76 +912,99 @@ public sealed class MainForm : Form
     private void BuildToolsTab()
     {
         _tabTools.AutoScroll = true;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
+        // 0. Busy progress strip + Cancel button
+        _toolsBusyBar = new Panel { Dock = DockStyle.Top, Height = 34, Visible = false, Margin = new Padding(0, 0, 0, 4), BackColor = Color.Transparent };
+        _btnToolsCancel = IosPalette.CreateDangerButton(_settings.DarkMode);
+        _btnToolsCancel.Dock = DockStyle.Right;
+        _btnToolsCancel.AutoSize = false;
+        _btnToolsCancel.Width = 104;
+        _btnToolsCancel.Height = 28;
+        _btnToolsCancel.Margin = new Padding(8, 2, 0, 2);
+        _btnToolsCancel.Click += (_, _) =>
+        {
+            try { _toolsCts?.Cancel(); AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] [Cancel] Stopping active maintenance task..."); } catch { }
+        };
+        _pbToolsBusy = new IosProgressBar { Dock = DockStyle.Fill, Height = 8, AutoHeatColor = false };
+        var pbWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(2, 11, 10, 11), BackColor = Color.Transparent };
+        pbWrap.Controls.Add(_pbToolsBusy);
+        _toolsBusyBar.Controls.Add(pbWrap);
+        _toolsBusyBar.Controls.Add(_btnToolsCancel);
+        layout.Controls.Add(_toolsBusyBar, 0, 0);
+
         // 1. Windows Update Cache Reset
-        _grpToolsWu = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
-        var wuStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        _lblToolsWuDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
-        _btnToolsWuReset = MakeToolbarButton(Color.FromArgb(217, 119, 6));
+        _grpToolsWu = new IosSectionCard(autoSizeContent: true) { Dock = DockStyle.Top };
+        var wuStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+        _lblToolsWuDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = IosPalette.TextSecondary(false), BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, 6) };
+        _btnToolsWuReset = IosPalette.CreateGlassButton(_settings.DarkMode);
         _btnToolsWuReset.Click += async (_, _) => await RunMaintenanceToolAsync(
             requireAdmin: true,
-            p => _maintenanceService.ResetWindowsUpdateCacheAsync(p));
+            (p, ct) => _maintenanceService.ResetWindowsUpdateCacheAsync(p, ct));
         wuStack.Controls.AddRange(new Control[] { _lblToolsWuDesc, _btnToolsWuReset });
-        _grpToolsWu.Controls.Add(wuStack);
-        layout.Controls.Add(_grpToolsWu, 0, 0);
+        _grpToolsWu.Content.Controls.Add(wuStack);
+        layout.Controls.Add(_grpToolsWu, 0, 1);
 
-        // 2. One-click High-Speed DNS
-        _grpToolsDns = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
-        var dnsFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-        _btnDnsCf = MakeToolbarButton(Color.FromArgb(234, 88, 12));
-        _btnDnsGoogle = MakeToolbarButton(Color.FromArgb(37, 99, 235));
-        _btnDnsQuad9 = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnDnsDhcp = MakeToolbarButton(Color.FromArgb(22, 163, 74));
-        _btnDnsFlush = MakeToolbarButton(Color.FromArgb(71, 85, 105));
+        // 2. High-Speed DNS & One-Click Network Stack Emergency Reset
+        _grpToolsDns = new IosSectionCard(autoSizeContent: true) { Dock = DockStyle.Top };
+        var dnsFlow = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnDnsCf = IosPalette.CreatePrimaryButton(_settings.DarkMode);
+        _btnDnsGoogle = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnDnsQuad9 = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnDnsDhcp = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnDnsFlush = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnNetReset = IosPalette.CreateDangerButton(_settings.DarkMode);
 
-        _btnDnsCf.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Cloudflare, p));
-        _btnDnsGoogle.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Google, p));
-        _btnDnsQuad9.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Quad9, p));
-        _btnDnsDhcp.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.AutomaticDhcp, p));
-        _btnDnsFlush.Click += async (_, _) => await RunMaintenanceToolAsync(false, p => _maintenanceService.FlushDnsCacheAsync(p));
+        _btnDnsCf.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Cloudflare, p, ct));
+        _btnDnsGoogle.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Google, p, ct));
+        _btnDnsQuad9.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.Quad9, p, ct));
+        _btnDnsDhcp.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.ApplyDnsPresetAsync(DnsPreset.AutomaticDhcp, p, ct));
+        _btnDnsFlush.Click += async (_, _) => await RunMaintenanceToolAsync(false, (p, ct) => _maintenanceService.FlushDnsCacheAsync(p, ct));
+        _btnNetReset.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.ResetNetworkStackAsync(p, ct));
 
-        dnsFlow.Controls.AddRange(new Control[] { _btnDnsCf, _btnDnsGoogle, _btnDnsQuad9, _btnDnsDhcp, _btnDnsFlush });
-        _grpToolsDns.Controls.Add(dnsFlow);
-        layout.Controls.Add(_grpToolsDns, 0, 1);
+        dnsFlow.Controls.AddRange(new Control[] { _btnDnsCf, _btnDnsGoogle, _btnDnsQuad9, _btnDnsDhcp, _btnDnsFlush, _btnNetReset });
+        _grpToolsDns.Content.Controls.Add(dnsFlow);
+        layout.Controls.Add(_grpToolsDns, 0, 2);
 
         // 3. System Health Repair (DISM / SFC)
-        _grpToolsRepair = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(10, 6, 10, 8), Margin = new Padding(0, 0, 0, 6) };
-        var repStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
-        _lblToolsRepairDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(0, 0, 0, 6) };
-        var repBtns = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
-        _btnRunDism = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnRunSfc = MakeToolbarButton(Color.FromArgb(79, 70, 229));
-        _btnRunDism.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.RunDismRestoreHealthAsync(p));
-        _btnRunSfc.Click += async (_, _) => await RunMaintenanceToolAsync(true, p => _maintenanceService.RunSfcScanNowAsync(p));
+        _grpToolsRepair = new IosSectionCard(autoSizeContent: true) { Dock = DockStyle.Top };
+        var repStack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
+        _lblToolsRepairDesc = new Label { AutoSize = true, MaximumSize = new Size(760, 0), ForeColor = IosPalette.TextSecondary(false), BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, 6) };
+        var repBtns = new FlowLayoutPanel { AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnRunDism = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnRunSfc = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnRunDism.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.RunDismRestoreHealthAsync(p, ct));
+        _btnRunSfc.Click += async (_, _) => await RunMaintenanceToolAsync(true, (p, ct) => _maintenanceService.RunSfcScanNowAsync(p, ct));
         repBtns.Controls.AddRange(new Control[] { _btnRunDism, _btnRunSfc });
         repStack.Controls.AddRange(new Control[] { _lblToolsRepairDesc, repBtns });
-        _grpToolsRepair.Controls.Add(repStack);
-        layout.Controls.Add(_grpToolsRepair, 0, 2);
+        _grpToolsRepair.Content.Controls.Add(repStack);
+        layout.Controls.Add(_grpToolsRepair, 0, 3);
 
         // 4. Live output console
-        _grpToolsLog = new GroupBox { Dock = DockStyle.Fill, MinimumSize = new Size(0, 120), Padding = new Padding(6) };
+        _grpToolsLog = new IosSectionCard { Dock = DockStyle.Fill, MinimumSize = new Size(0, 120), Margin = new Padding(0) };
         _txtToolsLog = new TextBox
         {
             Tag = "console_log",
             Dock = DockStyle.Fill,
             Multiline = true,
             ReadOnly = true,
+            BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(20, 20, 24),
-            ForeColor = Color.FromArgb(235, 235, 240),
+            BackColor = Color.FromArgb(18, 24, 38),
+            ForeColor = Color.FromArgb(226, 232, 240),
             Font = new Font("Consolas", 9f)
         };
-        _grpToolsLog.Controls.Add(_txtToolsLog);
-        layout.Controls.Add(_grpToolsLog, 0, 3);
+        _grpToolsLog.Content.Controls.Add(_txtToolsLog);
+        layout.Controls.Add(_grpToolsLog, 0, 4);
 
         _tabTools.SizeChanged += (_, _) =>
         {
-            int maxW = Math.Max(360, _tabTools.ClientSize.Width - 48);
+            int maxW = Math.Max(360, _tabTools.ClientSize.Width - 64);
             _lblToolsWuDesc.MaximumSize = new Size(maxW, 0);
             _lblToolsRepairDesc.MaximumSize = new Size(maxW, 0);
         };
@@ -961,23 +1016,79 @@ public sealed class MainForm : Form
     {
         _tabOverview.AutoScroll = true;
 
-        var layout = new TableLayoutPanel
+        _overviewLayout = new TableLayoutPanel
         {
             Location = new Point(0, 0),
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 5,
             Margin = new Padding(0),
             Padding = new Padding(0, 0, 6, 8)
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 148));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 152));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
+        _overviewLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _overviewLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));   // 0: System Health Score bar
+        _overviewLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 144));  // 1: 6 Hardware cards
+        _overviewLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));  // 2: 4 Mode cards
+        _overviewLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 3: Options & Apply/Preview
+        _overviewLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // 4: Collapsible log drawer
 
-        // Hardware cards (3x2 grid — Clean Minimalist Liquid Glass Cards, click for full specs)
+        // 0. System Health Score Strip (0-100 + progress pill + ⓘ Health Details)
+        _healthCard = new IosCardPanel
+        {
+            Dock = DockStyle.Fill,
+            CornerRadius = 14,
+            Padding = new Padding(14, 8, 14, 8),
+            Margin = new Padding(4, 0, 4, 6)
+        };
+        var healthRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 3,
+            RowCount = 1,
+            BackColor = Color.Transparent,
+            Margin = new Padding(0)
+        };
+        healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        healthRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        _lblHealthScore = new Label
+        {
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font(Font.FontFamily, 10.0f, FontStyle.Bold),
+            ForeColor = IosPalette.TextPrimary(_settings.DarkMode),
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 0, 12, 0)
+        };
+        _pbHealthScore = new IosProgressBar
+        {
+            Dock = DockStyle.Fill,
+            Height = 10,
+            AutoHeatColor = false,
+            AccentColor = IosPalette.Green(_settings.DarkMode),
+            Value = 100,
+            IsDark = _settings.DarkMode
+        };
+        var healthPbWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(4, 13, 14, 13), BackColor = Color.Transparent };
+        healthPbWrap.Controls.Add(_pbHealthScore);
+
+        _btnHealthDetails = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnHealthDetails.Tag = "glass_accent";
+        _btnHealthDetails.PillBackColor = IosPalette.Blue(_settings.DarkMode);
+        _btnHealthDetails.PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204);
+        _btnHealthDetails.Margin = new Padding(0, 2, 0, 2);
+        _btnHealthDetails.Click += (_, _) => ShowHealthAssessmentDialog();
+
+        healthRow.Controls.Add(_lblHealthScore, 0, 0);
+        healthRow.Controls.Add(healthPbWrap, 1, 0);
+        healthRow.Controls.Add(_btnHealthDetails, 2, 0);
+        _healthCard.Controls.Add(healthRow);
+        _overviewLayout.Controls.Add(_healthCard, 0, 0);
+
+        // 1. Hardware cards (3x2 grid — Clean Minimalist Liquid Glass Cards, click for full specs)
         var hwGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 0, 0, 6) };
         for (int c = 0; c < 3; c++) hwGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         for (int r = 0; r < 2; r++) hwGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
@@ -1009,9 +1120,9 @@ public sealed class MainForm : Form
             _hwCards[capturedHwKey] = (lblT, lblV, lblS);
             hwGrid.Controls.Add(card, i % 3, i / 3);
         }
-        layout.Controls.Add(hwGrid, 0, 0);
+        _overviewLayout.Controls.Add(hwGrid, 0, 1);
 
-        // 4 Mode cards (Minimalist: Big Title + 1-line short subtitle + Select & ⓘ Detail glass buttons)
+        // 2. 4 Mode cards (Minimalist: Big Title + 1-line short subtitle + Select & ⓘ Detail glass buttons)
         var modeGrid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 0, 0, 6) };
         for (int c = 0; c < 4; c++) modeGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
 
@@ -1061,69 +1172,139 @@ public sealed class MainForm : Form
             _modeCards[mode] = (card, badge, title, desc, btn);
             modeGrid.Controls.Add(card, i, 0);
         }
-        layout.Controls.Add(modeGrid, 0, 1);
+        _overviewLayout.Controls.Add(modeGrid, 0, 2);
 
-        // Action / options strip
+        // 3. Action / options strip
         var optRow = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(4, 2, 4, 6) };
-        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 60));
-        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40));
+        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+        optRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
 
-        var leftOpts = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false };
-        _grpDesktopTimers = new GroupBox { AutoSize = true, Padding = new Padding(8, 4, 8, 6), Margin = new Padding(0, 0, 0, 4) };
-        var timerFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
-        _lblMonitorTimeout = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0) };
+        var leftOpts = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
+        _grpDesktopTimers = new IosSectionCard(autoSizeContent: true) { Dock = DockStyle.Top, Padding = new Padding(12, 8, 12, 8), Margin = new Padding(0, 0, 0, 6) };
+        var timerFlow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _lblMonitorTimeout = new Label { AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 6, 4, 0) };
         _numMonitorTimeout = new NumericUpDown { Minimum = 0, Maximum = 1440, Width = 68, Value = 15 };
-        _lblSleepTimeout = new Label { AutoSize = true, Margin = new Padding(12, 6, 4, 0) };
+        _lblSleepTimeout = new Label { AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(12, 6, 4, 0) };
         _numSleepTimeout = new NumericUpDown { Minimum = 0, Maximum = 1440, Width = 68, Value = 0 };
         _numMonitorTimeout.ValueChanged += (_, _) => SaveOverviewSettings();
         _numSleepTimeout.ValueChanged += (_, _) => SaveOverviewSettings();
         timerFlow.Controls.AddRange(new Control[] { _lblMonitorTimeout, _numMonitorTimeout, _lblSleepTimeout, _numSleepTimeout });
-        _grpDesktopTimers.Controls.Add(timerFlow);
+        _grpDesktopTimers.Content.Controls.Add(timerFlow);
 
-        _chkCreateRestorePoint = new CheckBox { AutoSize = true, Margin = new Padding(2, 4, 2, 2) };
-        _chkDryRun = new CheckBox { AutoSize = true, Margin = new Padding(2, 2, 2, 2) };
+        _chkCreateRestorePoint = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(2, 4, 2, 2) };
+        _chkDryRun = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(2, 2, 2, 2) };
         _chkCreateRestorePoint.CheckedChanged += (_, _) => SaveOverviewSettings();
         _chkDryRun.CheckedChanged += (_, _) => SaveOverviewSettings();
         leftOpts.Controls.AddRange(new Control[] { _grpDesktopTimers, _chkCreateRestorePoint, _chkDryRun });
         optRow.Controls.Add(leftOpts, 0, 0);
 
-        var rightBtns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 12, 0, 0) };
-        _btnApply = new IosButton { Height = 38, CornerRadius = 10, PillBackColor = IosPalette.Blue(false), PillForeColor = Color.White, Padding = new Padding(18, 6, 18, 6), Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold) };
+        var rightBtns = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill, WrapContents = true, Padding = new Padding(0, 14, 0, 0), BackColor = Color.Transparent };
+        _btnApply = new IosButton { Tag = "btn_primary", Height = 40, CornerRadius = 11, PillBackColor = IosPalette.Blue(_settings.DarkMode), PillForeColor = Color.White, Padding = new Padding(20, 6, 20, 6), Font = new Font(Font.FontFamily, 9.6f, FontStyle.Bold) };
         _btnApply.Click += async (_, _) => await RunApplyAsync(forceDryRun: false);
 
-        _btnPreview = new IosButton { Tag = "glass_neutral", Height = 38, CornerRadius = 10, IsGlass = true, IsDark = _settings.DarkMode, PillBackColor = Color.White, PillForeColor = IosPalette.TextPrimary(_settings.DarkMode), Padding = new Padding(14, 6, 14, 6) };
-        _btnPreview.Click += async (_, _) => await RunApplyAsync(forceDryRun: true);
+        var previewBtn = IosPalette.CreateGlassButton(_settings.DarkMode);
+        previewBtn.Height = 40;
+        previewBtn.CornerRadius = 11;
+        previewBtn.Padding = new Padding(14, 6, 14, 6);
+        previewBtn.Click += async (_, _) => await RunApplyAsync(forceDryRun: true);
+        _btnPreview = previewBtn;
 
         rightBtns.Controls.Add(_btnApply);
         rightBtns.Controls.Add(_btnPreview);
         optRow.Controls.Add(rightBtns, 1, 0);
-        layout.Controls.Add(optRow, 0, 2);
+        _overviewLayout.Controls.Add(optRow, 0, 3);
 
-        // Execution log
-        _grpLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        // 4. Collapsible Execution Log Drawer (starts collapsed for clean Liquid Glass breathing room)
+        _grpLog = new IosCardPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, CornerRadius = 14, Padding = new Padding(14, 8, 14, 8), Margin = new Padding(4, 2, 4, 4) };
+        var logStack = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent, Margin = new Padding(0) };
+        logStack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        logStack.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
+        logStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var logHeaderRow = new Panel { Dock = DockStyle.Fill, BackColor = Color.Transparent };
+        _btnToggleLog = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnToggleLog.Dock = DockStyle.Right;
+        _btnToggleLog.Height = 28;
+        _btnToggleLog.Margin = new Padding(0);
+        _btnToggleLog.Click += (_, _) => SetOverviewLogExpanded(!_isLogExpanded);
+
+        _lblLogSummary = new Label
+        {
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true,
+            ForeColor = IosPalette.TextSecondary(_settings.DarkMode),
+            BackColor = Color.Transparent
+        };
+        logHeaderRow.Controls.Add(_lblLogSummary);
+        logHeaderRow.Controls.Add(_btnToggleLog);
+        logStack.Controls.Add(logHeaderRow, 0, 0);
+
+        _logBodyPanel = new Panel { Dock = DockStyle.Top, Height = 156, Visible = false, Padding = new Padding(0, 8, 0, 2), BackColor = Color.Transparent };
         _txtLog = new TextBox
         {
             Tag = "console_log",
             Dock = DockStyle.Fill,
             Multiline = true,
             ReadOnly = true,
+            BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(15, 23, 42),
+            BackColor = Color.FromArgb(18, 24, 38),
             ForeColor = Color.FromArgb(226, 232, 240),
             Font = new Font("Consolas", 9f)
         };
-        _grpLog.Controls.Add(_txtLog);
-        layout.Controls.Add(_grpLog, 0, 3);
+        _logBodyPanel.Controls.Add(_txtLog);
+        logStack.Controls.Add(_logBodyPanel, 0, 1);
+
+        _grpLog.Controls.Add(logStack);
+        _overviewLayout.Controls.Add(_grpLog, 0, 4);
 
         void SyncOverviewWidth()
         {
             int w = Math.Max(680, _tabOverview.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 4);
-            layout.Width = w;
-            layout.MinimumSize = new Size(w, 0);
+            _overviewLayout.Width = w;
+            _overviewLayout.MinimumSize = new Size(w, 0);
         }
 
         _tabOverview.SizeChanged += (_, _) => SyncOverviewWidth();
-        _tabOverview.Controls.Add(layout);
+        _tabOverview.Controls.Add(_overviewLayout);
+    }
+
+    private void SetOverviewLogExpanded(bool expanded)
+    {
+        _isLogExpanded = expanded;
+        _logBodyPanel.Visible = expanded;
+        _btnToggleLog.Text = expanded ? _loc.T("ui.log_collapse") : _loc.T("ui.log_expand");
+    }
+
+    private void ShowHealthAssessmentDialog()
+    {
+        if (_healthAssessment is null) return;
+        var lines = new List<string>
+        {
+            _loc.T("health.score_summary", _healthAssessment.Score, _loc.T(_healthAssessment.GradeKey))
+        };
+        if (_healthAssessment.Findings.Count == 0)
+        {
+            lines.Add(_loc.T("health.no_issues"));
+        }
+        else
+        {
+            foreach (var f in _healthAssessment.Findings)
+            {
+                string prefix = f.Severity == HealthIssueSeverity.Critical ? "⚠ " : "• ";
+                string msg = f.Arg0 is not null ? _loc.T(f.MessageKey, f.Arg0) : _loc.T(f.MessageKey);
+                lines.Add($"{prefix}{msg} (-{f.PenaltyPoints})");
+            }
+        }
+        GlassDetailDialog.Show(
+            this,
+            _loc.T("ui.detail_badge_health"),
+            _loc.T("health.dialog_title", _healthAssessment.Score),
+            lines,
+            _settings.DarkMode,
+            _loc.T("ui.detail_ok"),
+            _loc.T("ui.copy_btn"));
     }
 
     private void ShowModeDetailDialog(OptimizationMode mode)
@@ -1156,32 +1337,25 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
-        _txtTweakSearch = new TextBox { Width = 185, Margin = new Padding(0, 4, 8, 4) };
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6), BackColor = Color.Transparent };
+        _txtTweakSearch = new TextBox { Width = 195, Margin = new Padding(0, 4, 8, 4) };
         _txtTweakSearch.TextChanged += (_, _) => RebuildTweakListView();
 
-        _cmbTweakCategory = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 118, Margin = new Padding(0, 4, 8, 4) };
+        _cmbTweakCategory = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 122, Margin = new Padding(0, 4, 8, 4) };
         _cmbTweakCategory.SelectedIndexChanged += (_, _) =>
         {
             if (!_suppressUiEvents) RebuildTweakListView();
         };
 
-        _btnTweakDetail = new IosButton
-        {
-            Tag = "glass_accent",
-            IsGlass = true,
-            IsDark = _settings.DarkMode,
-            CornerRadius = 9,
-            PillBackColor = IosPalette.Blue(_settings.DarkMode),
-            PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204),
-            Padding = new Padding(10, 5, 10, 5),
-            Margin = new Padding(0, 0, 8, 4)
-        };
+        _btnTweakDetail = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnTweakDetail.Tag = "glass_accent";
+        _btnTweakDetail.PillBackColor = IosPalette.Blue(_settings.DarkMode);
+        _btnTweakDetail.PillForeColor = _settings.DarkMode ? Color.FromArgb(147, 197, 253) : Color.FromArgb(0, 85, 204);
         _btnTweakDetail.Click += (_, _) => ShowSelectedTweakDetail();
 
-        _btnTweaksReset = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnTweaksSelectSafe = MakeToolbarButton(Color.FromArgb(22, 163, 74));
-        _btnTweaksUnselectAll = MakeToolbarButton(Color.FromArgb(100, 116, 139));
+        _btnTweaksReset = IosPalette.CreatePrimaryButton(_settings.DarkMode);
+        _btnTweaksSelectSafe = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnTweaksUnselectAll = IosPalette.CreateGlassButton(_settings.DarkMode);
         _btnTweaksReset.Click += (_, _) => SelectMode(_selectedMode, logChange: false);
         _btnTweaksSelectSafe.Click += (_, _) =>
         {
@@ -1203,19 +1377,22 @@ public sealed class MainForm : Form
         bar.Controls.AddRange(new Control[] { _txtTweakSearch, _cmbTweakCategory, _btnTweakDetail, _btnTweaksReset, _btnTweaksSelectSafe, _btnTweaksUnselectAll });
         layout.Controls.Add(bar, 0, 0);
 
+        var card = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
         _lvTweaks = new ListView
         {
             Dock = DockStyle.Fill,
             View = View.Details,
             CheckBoxes = true,
             FullRowSelect = true,
-            GridLines = true
+            GridLines = false,
+            BorderStyle = BorderStyle.None
         };
-        _lvTweaks.Columns.Add("", 320);
-        _lvTweaks.Columns.Add("", 105);
-        _lvTweaks.Columns.Add("", 72);
-        _lvTweaks.Columns.Add("", 82);
-        _lvTweaks.Columns.Add("", 340);
+        _lvTweaks.Columns.Add("", 290); // 0: Name
+        _lvTweaks.Columns.Add("", 84);  // 1: Current Live State
+        _lvTweaks.Columns.Add("", 100); // 2: Category
+        _lvTweaks.Columns.Add("", 68);  // 3: Risk
+        _lvTweaks.Columns.Add("", 72);  // 4: Reversible
+        _lvTweaks.Columns.Add("", 310); // 5: Reason / Description
         _lvTweaks.DoubleClick += (_, _) => ShowSelectedTweakDetail();
         _lvTweaks.ItemChecked += (_, e) =>
         {
@@ -1235,7 +1412,8 @@ public sealed class MainForm : Form
             _tweakCheckedState[eval.Definition.Id] = e.Item.Checked;
         };
 
-        layout.Controls.Add(_lvTweaks, 0, 1);
+        card.Content.Controls.Add(_lvTweaks);
+        layout.Controls.Add(card, 0, 1);
         _tabTweaks.Controls.Add(layout);
     }
 
@@ -1246,10 +1424,11 @@ public sealed class MainForm : Form
             return;
         }
 
+        string liveState = FormatTweakLiveState(_tweakStates.TryGetValue(eval.Definition.Id, out var st) ? st : TweakCurrentState.Unknown);
         var lines = new List<string>
         {
             _loc.T(eval.Definition.DescriptionKey),
-            $"{_loc.T("tweaks.col_category")}: {_loc.T($"cat.{eval.Definition.Category}")} · {_loc.T("tweaks.col_risk")}: {_loc.T($"risk.{eval.Definition.Risk}")} · {_loc.T("tweaks.col_reversible")}: {(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no"))}"
+            $"{_loc.T("tweaks.col_state")}: {liveState} · {_loc.T("tweaks.col_category")}: {_loc.T($"cat.{eval.Definition.Category}")} · {_loc.T("tweaks.col_risk")}: {_loc.T($"risk.{eval.Definition.Risk}")} · {_loc.T("tweaks.col_reversible")}: {(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no"))}"
         };
         if (eval.ReasonKey is not null) lines.Add(_loc.T(eval.ReasonKey));
         if (eval.WarningKey is not null) lines.Add(_loc.T(eval.WarningKey));
@@ -1270,26 +1449,28 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _lblStartupInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
+        _lblStartupInfo = new Label { AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Margin = new Padding(2, 2, 2, 6), BackColor = Color.Transparent };
         layout.Controls.Add(_lblStartupInfo, 0, 0);
         _tabStartup.SizeChanged += (_, _) => _lblStartupInfo.MaximumSize = new Size(Math.Max(360, _tabStartup.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
-        _btnStartupEnable = MakeToolbarButton(Color.FromArgb(22, 163, 74));
-        _btnStartupDisable = MakeToolbarButton(Color.FromArgb(217, 119, 6));
-        _btnStartupRefresh = MakeToolbarButton(Color.FromArgb(71, 85, 105));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6), BackColor = Color.Transparent };
+        _btnStartupEnable = IosPalette.CreatePrimaryButton(_settings.DarkMode);
+        _btnStartupDisable = IosPalette.CreateDangerButton(_settings.DarkMode);
+        _btnStartupRefresh = IosPalette.CreateGlassButton(_settings.DarkMode);
         _btnStartupEnable.Click += async (_, _) => await ToggleSelectedStartupAsync(true);
         _btnStartupDisable.Click += async (_, _) => await ToggleSelectedStartupAsync(false);
         _btnStartupRefresh.Click += async (_, _) => await RefreshStartupAsync();
         bar.Controls.AddRange(new Control[] { _btnStartupEnable, _btnStartupDisable, _btnStartupRefresh });
         layout.Controls.Add(bar, 0, 1);
 
-        _lvStartup = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, MultiSelect = false };
+        var card = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _lvStartup = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None, MultiSelect = false };
         _lvStartup.Columns.Add("", 200);
         _lvStartup.Columns.Add("", 90);
         _lvStartup.Columns.Add("", 150);
         _lvStartup.Columns.Add("", 480);
-        layout.Controls.Add(_lvStartup, 0, 2);
+        card.Content.Controls.Add(_lvStartup);
+        layout.Controls.Add(card, 0, 2);
 
         _tabStartup.Controls.Add(layout);
     }
@@ -1301,14 +1482,14 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _lblAppxInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
+        _lblAppxInfo = new Label { AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Margin = new Padding(2, 2, 2, 6), BackColor = Color.Transparent };
         layout.Controls.Add(_lblAppxInfo, 0, 0);
         _tabAppx.SizeChanged += (_, _) => _lblAppxInfo.MaximumSize = new Size(Math.Max(360, _tabAppx.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
-        _btnAppxScan = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnAppxSelectRec = MakeToolbarButton(Color.FromArgb(71, 85, 105));
-        _btnAppxRemove = MakeToolbarButton(Color.FromArgb(209, 52, 56));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6), BackColor = Color.Transparent };
+        _btnAppxScan = IosPalette.CreatePrimaryButton(_settings.DarkMode);
+        _btnAppxSelectRec = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnAppxRemove = IosPalette.CreateDangerButton(_settings.DarkMode);
         _btnAppxScan.Click += async (_, _) => await ScanAppxAsync();
         _btnAppxSelectRec.Click += (_, _) =>
         {
@@ -1321,12 +1502,14 @@ public sealed class MainForm : Form
         bar.Controls.AddRange(new Control[] { _btnAppxScan, _btnAppxSelectRec, _btnAppxRemove });
         layout.Controls.Add(bar, 0, 1);
 
-        _lvAppx = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true };
+        var card = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _lvAppx = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvAppx.Columns.Add("", 240);
         _lvAppx.Columns.Add("", 100);
         _lvAppx.Columns.Add("", 130);
         _lvAppx.Columns.Add("", 440);
-        layout.Controls.Add(_lvAppx, 0, 2);
+        card.Content.Controls.Add(_lvAppx);
+        layout.Controls.Add(card, 0, 2);
 
         _tabAppx.Controls.Add(layout);
     }
@@ -1339,17 +1522,17 @@ public sealed class MainForm : Form
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             AutoScroll = true,
-            Padding = new Padding(8)
+            Padding = new Padding(6)
         };
 
-        var ramBox = new IosCardPanel { Width = 780, Height = 212, CornerRadius = 12, Padding = new Padding(16, 12, 16, 12) };
-        _lblCpuLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = Color.FromArgb(2, 132, 199), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
-        _pbCpu = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
-        var spacer = new Panel { Dock = DockStyle.Top, Height = 10, BackColor = Color.Transparent };
-        _lblRamLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = Color.FromArgb(15, 23, 42), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 4) };
-        _pbRam = new ProgressBar { Dock = DockStyle.Top, Height = 18, Minimum = 0, Maximum = 100, Style = ProgressBarStyle.Continuous };
+        var ramBox = new IosCardPanel { Width = 780, Height = 204, CornerRadius = 14, Padding = new Padding(16, 12, 16, 12) };
+        _lblCpuLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = IosPalette.Blue(_settings.DarkMode), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 5) };
+        _pbCpu = new IosProgressBar { Dock = DockStyle.Top, Height = 12, Minimum = 0, Maximum = 100, IsDark = _settings.DarkMode };
+        var spacer = new Panel { Dock = DockStyle.Top, Height = 12, BackColor = Color.Transparent };
+        _lblRamLive = new Label { Dock = DockStyle.Top, AutoSize = true, Font = new Font(Font.FontFamily, 10.2f, FontStyle.Bold), ForeColor = IosPalette.TextPrimary(_settings.DarkMode), BackColor = Color.Transparent, Padding = new Padding(0, 0, 0, 5) };
+        _pbRam = new IosProgressBar { Dock = DockStyle.Top, Height = 12, Minimum = 0, Maximum = 100, IsDark = _settings.DarkMode };
         var cleanRow = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 42, WrapContents = true, Padding = new Padding(0, 6, 0, 0), BackColor = Color.Transparent };
-        _btnCleanNow = MakeToolbarButton(Color.FromArgb(14, 116, 144));
+        _btnCleanNow = IosPalette.CreatePrimaryButton(_settings.DarkMode);
         _btnCleanNow.Click += async (_, _) =>
         {
             _btnCleanNow.Enabled = false;
@@ -1362,7 +1545,7 @@ public sealed class MainForm : Form
                 _btnCleanNow.Enabled = true;
             }
         };
-        _lblLastClean = new Label { AutoSize = true, ForeColor = Color.FromArgb(71, 85, 105), BackColor = Color.Transparent, Margin = new Padding(12, 8, 0, 0) };
+        _lblLastClean = new Label { AutoSize = true, ForeColor = IosPalette.TextSecondary(_settings.DarkMode), BackColor = Color.Transparent, Margin = new Padding(12, 8, 0, 0) };
         cleanRow.Controls.AddRange(new Control[] { _btnCleanNow, _lblLastClean });
         ramBox.Controls.Add(cleanRow);
         ramBox.Controls.Add(_pbRam);
@@ -1379,7 +1562,7 @@ public sealed class MainForm : Form
         _lblHighRamAdvisory.Visible = false;
         panel.Controls.Add(_lblHighRamAdvisory);
 
-        var settingsBox = new IosCardPanel { Width = 780, AutoSize = true, CornerRadius = 12, Padding = new Padding(16, 12, 16, 14), Margin = new Padding(0, 6, 0, 8) };
+        var settingsBox = new IosCardPanel { Width = 780, AutoSize = true, CornerRadius = 14, Padding = new Padding(16, 12, 16, 14), Margin = new Padding(0, 6, 0, 8) };
         var stack = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
 
         var displayModeRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 8), BackColor = Color.Transparent };
@@ -1388,27 +1571,27 @@ public sealed class MainForm : Form
         displayModeRow.Controls.AddRange(new Control[] { _lblTrayDisplayMode, _cmbTrayDisplayMode });
 
         var schedRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 6), BackColor = Color.Transparent };
-        _chkEnableScheduled = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0), BackColor = Color.Transparent };
+        _chkEnableScheduled = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 2, 14, 0) };
         _lblIntervalMin = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0), BackColor = Color.Transparent };
         _numIntervalMin = new NumericUpDown { Minimum = 5, Maximum = 1440, Width = 68, Value = 30 };
         schedRow.Controls.AddRange(new Control[] { _chkEnableScheduled, _lblIntervalMin, _numIntervalMin });
 
         var threshRow = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 6), BackColor = Color.Transparent };
-        _chkEnableThreshold = new CheckBox { AutoSize = true, Margin = new Padding(0, 4, 14, 0), BackColor = Color.Transparent };
+        _chkEnableThreshold = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 2, 14, 0) };
         _lblThresholdPct = new Label { AutoSize = true, Margin = new Padding(0, 6, 4, 0), BackColor = Color.Transparent };
         _numThresholdPct = new NumericUpDown { Minimum = 50, Maximum = 98, Width = 64, Value = 80 };
         _lblCooldownMin = new Label { AutoSize = true, Margin = new Padding(14, 6, 4, 0), BackColor = Color.Transparent };
         _numCooldownMin = new NumericUpDown { Minimum = 1, Maximum = 120, Width = 64, Value = 5 };
         threshRow.Controls.AddRange(new Control[] { _chkEnableThreshold, _lblThresholdPct, _numThresholdPct, _lblCooldownMin, _numCooldownMin });
 
-        _chkCleanStandby = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
-        _chkAutostartHidden = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
-        _chkMinimizeOnClose = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
-        _chkLaptopAutoPower = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
-        _chkEnableHealthAlerts = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 4), BackColor = Color.Transparent };
-        _chkEnableGameFocus = new CheckBox { AutoSize = true, Margin = new Padding(0, 6, 0, 8), BackColor = Color.Transparent };
+        _chkCleanStandby = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 4) };
+        _chkAutostartHidden = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 4) };
+        _chkMinimizeOnClose = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 4) };
+        _chkLaptopAutoPower = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 4) };
+        _chkEnableHealthAlerts = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 4) };
+        _chkEnableGameFocus = new IosToggleSwitch { IsDark = _settings.DarkMode, Margin = new Padding(0, 4, 0, 10) };
 
-        _btnSaveTray = MakeToolbarButton(Color.FromArgb(16, 137, 62));
+        _btnSaveTray = IosPalette.CreatePrimaryButton(_settings.DarkMode);
         _btnSaveTray.Click += async (_, _) => await SaveTraySettingsAsync();
 
         stack.Controls.AddRange(new Control[] { displayModeRow, schedRow, threshRow, _chkCleanStandby, _chkAutostartHidden, _chkMinimizeOnClose, _chkLaptopAutoPower, _chkEnableHealthAlerts, _chkEnableGameFocus, _btnSaveTray });
@@ -1434,15 +1617,15 @@ public sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _lblHistoryInfo = new Label { AutoSize = true, ForeColor = Color.FromArgb(51, 65, 85), Margin = new Padding(2, 2, 2, 6) };
+        _lblHistoryInfo = new Label { AutoSize = true, ForeColor = IosPalette.TextSecondary(false), Margin = new Padding(2, 2, 2, 6), BackColor = Color.Transparent };
         layout.Controls.Add(_lblHistoryInfo, 0, 0);
         _tabHistory.SizeChanged += (_, _) => _lblHistoryInfo.MaximumSize = new Size(Math.Max(360, _tabHistory.ClientSize.Width - 16), 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6) };
-        _btnRevertSelected = MakeToolbarButton(Color.FromArgb(217, 119, 6));
-        _btnRevertBatch = MakeToolbarButton(Color.FromArgb(209, 52, 56));
-        _btnOpenRstrui = MakeToolbarButton(Color.FromArgb(14, 116, 144));
-        _btnHistoryRefresh = MakeToolbarButton(Color.FromArgb(71, 85, 105));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6), BackColor = Color.Transparent };
+        _btnRevertSelected = IosPalette.CreatePrimaryButton(_settings.DarkMode);
+        _btnRevertBatch = IosPalette.CreateDangerButton(_settings.DarkMode);
+        _btnOpenRstrui = IosPalette.CreateGlassButton(_settings.DarkMode);
+        _btnHistoryRefresh = IosPalette.CreateGlassButton(_settings.DarkMode);
         _btnRevertSelected.Click += async (_, _) => await RevertSelectedAsync();
         _btnRevertBatch.Click += async (_, _) => await RevertSelectedBatchAsync();
         _btnOpenRstrui.Click += (_, _) =>
@@ -1460,14 +1643,16 @@ public sealed class MainForm : Form
         bar.Controls.AddRange(new Control[] { _btnRevertSelected, _btnRevertBatch, _btnOpenRstrui, _btnHistoryRefresh });
         layout.Controls.Add(bar, 0, 1);
 
-        _lvHistory = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true, MultiSelect = false };
+        var card = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        _lvHistory = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None, MultiSelect = false };
         _lvHistory.Columns.Add("", 130);
         _lvHistory.Columns.Add("", 95);
         _lvHistory.Columns.Add("", 105);
         _lvHistory.Columns.Add("", 200);
         _lvHistory.Columns.Add("", 290);
         _lvHistory.Columns.Add("", 95);
-        layout.Controls.Add(_lvHistory, 0, 2);
+        card.Content.Controls.Add(_lvHistory);
+        layout.Controls.Add(card, 0, 2);
 
         _tabHistory.Controls.Add(layout);
     }
@@ -1557,6 +1742,7 @@ public sealed class MainForm : Form
         _lvDiskHealth.Columns[4].Text = _loc.T("mon.health_col_hours");
         _lvDiskHealth.Columns[5].Text = _loc.T("mon.health_col_errors");
 
+        _btnToolsCancel.Text = _loc.T("ui.cancel_task");
         _grpToolsWu.Text = _loc.T("tools.wu_group");
         _lblToolsWuDesc.Text = _loc.T("tools.wu_reset_desc");
         _btnToolsWuReset.Text = _loc.T("tools.wu_reset_btn");
@@ -1566,11 +1752,22 @@ public sealed class MainForm : Form
         _btnDnsQuad9.Text = _loc.T("tools.dns_quad9_btn");
         _btnDnsDhcp.Text = _loc.T("tools.dns_dhcp_btn");
         _btnDnsFlush.Text = _loc.T("tools.dns_flush_btn");
+        _btnNetReset.Text = _loc.T("tools.net_reset_btn");
         _grpToolsRepair.Text = _loc.T("tools.repair_group");
         _lblToolsRepairDesc.Text = _loc.T("tools.repair_desc");
         _btnRunDism.Text = _loc.T("tools.dism_btn");
         _btnRunSfc.Text = _loc.T("tools.sfc_btn");
         _grpToolsLog.Text = _loc.T("tools.log_title");
+
+        _btnHealthDetails.Text = _loc.T("health.details_btn");
+        if (_healthAssessment is null)
+        {
+            _lblHealthScore.Text = _loc.T("health.scanning");
+        }
+        else
+        {
+            UpdateHealthScoreCard();
+        }
 
         _hwCards["os"].Title.Text = _loc.T("hw.os");
         _hwCards["cpu"].Title.Text = _loc.T("hw.cpu");
@@ -1600,8 +1797,17 @@ public sealed class MainForm : Form
         _chkDryRun.Text = _loc.T("overview.dry_run");
         _btnApply.Text = _loc.T("overview.apply_btn");
         _btnPreview.Text = _loc.T("overview.preview_btn");
-        _grpLog.Text = _loc.T("overview.log_title");
+        _btnToggleLog.Text = _isLogExpanded ? _loc.T("ui.log_collapse") : _loc.T("ui.log_expand");
+        if (string.IsNullOrWhiteSpace(_txtLog.Text))
+        {
+            _lblLogSummary.Text = _loc.T("ui.log_ready");
+        }
 
+        if (_profile is null)
+        {
+            _btnSmartRec.Text = _loc.T("ui.smart_rec_scanning");
+        }
+        SetTextBoxCueBanner(_txtTweakSearch, _loc.T("tweaks.search_placeholder"));
         _btnTweakDetail.Text = _loc.T("ui.detail_btn_long");
         var prevCat = (_cmbTweakCategory.SelectedItem as TweakCategoryOption)?.Category;
         _suppressUiEvents = true;
@@ -1617,10 +1823,11 @@ public sealed class MainForm : Form
         _suppressUiEvents = false;
 
         _lvTweaks.Columns[0].Text = _loc.T("tweaks.col_name");
-        _lvTweaks.Columns[1].Text = _loc.T("tweaks.col_category");
-        _lvTweaks.Columns[2].Text = _loc.T("tweaks.col_risk");
-        _lvTweaks.Columns[3].Text = _loc.T("tweaks.col_reversible");
-        _lvTweaks.Columns[4].Text = _loc.T("tweaks.col_reason");
+        _lvTweaks.Columns[1].Text = _loc.T("tweaks.col_state");
+        _lvTweaks.Columns[2].Text = _loc.T("tweaks.col_category");
+        _lvTweaks.Columns[3].Text = _loc.T("tweaks.col_risk");
+        _lvTweaks.Columns[4].Text = _loc.T("tweaks.col_reversible");
+        _lvTweaks.Columns[5].Text = _loc.T("tweaks.col_reason");
         _btnTweaksReset.Text = _loc.T("tweaks.reset_defaults");
         _btnTweaksSelectSafe.Text = _loc.T("tweaks.select_all_safe");
         _btnTweaksUnselectAll.Text = _loc.T("tweaks.unselect_all");
@@ -1841,6 +2048,7 @@ public sealed class MainForm : Form
             _smartRecDetailLines.Add(cpuAdvisoryText);
         }
         UpdateModeCardVisuals();
+        UpdateHealthScoreCard();
     }
 
     private void SelectMode(OptimizationMode mode, bool logChange)
@@ -1883,6 +2091,82 @@ public sealed class MainForm : Form
         }
     }
 
+    private async Task RefreshPostStartupDiagnosticsAsync()
+    {
+        try
+        {
+            var statesTask = Task.Run(() => TweakStateInspector.InspectAll(TweakCatalog.All, _registryService, _serviceControl, _profile));
+            var crashesTask = _itClinicService.AnalyzeRecentCrashesAsync(30);
+            await Task.WhenAll(statesTask, crashesTask);
+            if (IsDisposed) return;
+
+            _tweakStates = statesTask.Result;
+            _recentCrashCount = crashesTask.Result.Count;
+            UpdateHealthScoreCard();
+            RebuildTweakListView();
+        }
+        catch
+        {
+            // Background inspection should never interrupt user workflow.
+        }
+    }
+
+    private async Task RefreshTweakStatesAsync()
+    {
+        try
+        {
+            var map = await Task.Run(() => TweakStateInspector.InspectAll(TweakCatalog.All, _registryService, _serviceControl, _profile));
+            if (IsDisposed) return;
+            _tweakStates = map;
+            RebuildTweakListView();
+        }
+        catch { }
+    }
+
+    private static double? GetSystemDriveFreeGb()
+    {
+        try
+        {
+            string root = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
+            var di = new DriveInfo(root);
+            if (di.IsReady) return di.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
+        }
+        catch { }
+        return null;
+    }
+
+    private void UpdateHealthScoreCard()
+    {
+        if (_profile is null || IsDisposed) return;
+        int enabledStartups = _startupItems.Count(s => s.IsEnabled);
+        double? sysFreeGb = GetSystemDriveFreeGb();
+        _healthAssessment = SystemHealthScorer.Evaluate(_profile, enabledStartups, sysFreeGb, _recentCrashCount);
+
+        string grade = _loc.T(_healthAssessment.GradeKey);
+        int issues = _healthAssessment.Findings.Count;
+        _lblHealthScore.Text = issues == 0
+            ? _loc.T("health.bar_perfect", _healthAssessment.Score, grade)
+            : _loc.T("health.bar_issues", _healthAssessment.Score, grade, issues);
+
+        _pbHealthScore.Value = _healthAssessment.Score;
+        _pbHealthScore.AccentColor = _healthAssessment.Score >= 85
+            ? IosPalette.Green(_settings.DarkMode)
+            : _healthAssessment.Score >= 65
+                ? IosPalette.Blue(_settings.DarkMode)
+                : _healthAssessment.Score >= 50
+                    ? IosPalette.Orange(_settings.DarkMode)
+                    : IosPalette.Red(_settings.DarkMode);
+        _pbHealthScore.Invalidate();
+    }
+
+    private string FormatTweakLiveState(TweakCurrentState state) => state switch
+    {
+        TweakCurrentState.Applied => _loc.T("tweaks.state_applied"),
+        TweakCurrentState.NotApplied => _loc.T("tweaks.state_not_applied"),
+        TweakCurrentState.Partial => _loc.T("tweaks.state_partial"),
+        _ => "—"
+    };
+
     private void RebuildTweakListView()
     {
         _suppressUiEvents = true;
@@ -1893,6 +2177,7 @@ public sealed class MainForm : Form
         TweakCategory? selectedCat = (_cmbTweakCategory?.SelectedItem as TweakCategoryOption)?.Category;
         Color primaryFg = IosPalette.TextPrimary(_settings.DarkMode);
         Color mutedFg = IosPalette.TextSecondary(_settings.DarkMode);
+        Color appliedFg = IosPalette.Green(_settings.DarkMode);
 
         foreach (var eval in _evaluatedTweaks)
         {
@@ -1918,16 +2203,21 @@ public sealed class MainForm : Form
                 continue;
             }
 
+            var liveState = _tweakStates.TryGetValue(eval.Definition.Id, out var st) ? st : TweakCurrentState.Unknown;
+
             var item = new ListViewItem(title)
             {
                 Checked = _tweakCheckedState.TryGetValue(eval.Definition.Id, out bool ck) && ck,
                 Tag = eval,
+                UseItemStyleForSubItems = false,
                 ForeColor = eval.IsApplicable ? primaryFg : mutedFg
             };
-            item.SubItems.Add(catName);
-            item.SubItems.Add(_loc.T($"risk.{eval.Definition.Risk}"));
-            item.SubItems.Add(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no"));
-            item.SubItems.Add(reason);
+            var stateSub = item.SubItems.Add(FormatTweakLiveState(liveState));
+            stateSub.ForeColor = liveState == TweakCurrentState.Applied ? appliedFg : mutedFg;
+            item.SubItems.Add(catName).ForeColor = eval.IsApplicable ? primaryFg : mutedFg;
+            item.SubItems.Add(_loc.T($"risk.{eval.Definition.Risk}")).ForeColor = eval.IsApplicable ? primaryFg : mutedFg;
+            item.SubItems.Add(eval.Definition.Reversible ? _loc.T("tweaks.yes") : _loc.T("tweaks.no")).ForeColor = eval.IsApplicable ? primaryFg : mutedFg;
+            item.SubItems.Add(reason).ForeColor = mutedFg;
             _lvTweaks.Items.Add(item);
         }
 
@@ -1978,16 +2268,40 @@ public sealed class MainForm : Form
         _isBusy = true;
         _btnApply.Enabled = false;
         _btnPreview.Enabled = false;
+        SetOverviewLogExpanded(true);
+
+        var ramBefore = _hardwareDetector.GetCurrentRamInfo();
+        double? diskBeforeGb = GetSystemDriveFreeGb();
 
         var progress = new Progress<ExecutionLogEntry>(entry => AppendLog($"[{entry.TimestampUtc.ToLocalTime():HH:mm:ss}] {entry.Message}"));
         try
         {
-            await _engine.ApplyAsync(_selectedMode, selectedDefs, _settings, effectiveDryRun, progress);
+            var batchResult = await _engine.ApplyAsync(_selectedMode, selectedDefs, _settings, effectiveDryRun, progress);
             LoadHistoryList();
             if (!effectiveDryRun)
             {
                 await RefreshHardwareAsync(applyRecommendedMode: false);
+                await RefreshTweakStatesAsync();
+                UpdateHealthScoreCard();
             }
+
+            var ramAfter = _hardwareDetector.GetCurrentRamInfo();
+            double? diskAfterGb = GetSystemDriveFreeGb();
+            var summary = new OptimizationBeforeAfterReport(
+                GetModeDisplayName(_selectedMode),
+                batchResult.AppliedCount,
+                batchResult.SkippedCount,
+                batchResult.FailedCount,
+                batchResult.BatchId,
+                ramBefore.UsedPercent,
+                ramAfter.UsedPercent,
+                ramBefore.AvailableGb,
+                ramAfter.AvailableGb,
+                diskBeforeGb,
+                diskAfterGb,
+                effectiveDryRun);
+
+            ShowBeforeAfterSummaryDialog(summary);
         }
         finally
         {
@@ -1995,6 +2309,39 @@ public sealed class MainForm : Form
             _btnApply.Enabled = true;
             _btnPreview.Enabled = true;
         }
+    }
+
+    private void ShowBeforeAfterSummaryDialog(OptimizationBeforeAfterReport r)
+    {
+        var lines = new List<string>
+        {
+            _loc.T("summary.counts", r.AppliedCount, r.SkippedCount, r.FailedCount)
+        };
+        if (!r.IsDryRun)
+        {
+            lines.Add(_loc.T("summary.ram_compare", r.RamBeforePercent, r.RamAfterPercent, r.RamAvailBeforeGb, r.RamAvailAfterGb));
+            if (r.SystemFreeBeforeGb.HasValue && r.SystemFreeAfterGb.HasValue)
+            {
+                lines.Add(_loc.T("summary.disk_compare", r.SystemFreeBeforeGb.Value, r.SystemFreeAfterGb.Value, r.FreedDiskMb));
+            }
+            if (!string.IsNullOrWhiteSpace(r.BatchId))
+            {
+                lines.Add(_loc.T("summary.batch_id", r.BatchId!));
+            }
+        }
+        else
+        {
+            lines.Add(_loc.T("summary.dryrun_note"));
+        }
+
+        GlassDetailDialog.Show(
+            this,
+            r.IsDryRun ? _loc.T("summary.badge_dryrun") : _loc.T("summary.badge_done"),
+            _loc.T("summary.title", r.ModeName),
+            lines,
+            _settings.DarkMode,
+            _loc.T("ui.detail_ok"),
+            _loc.T("ui.copy_btn"));
     }
 
     private async Task RefreshStartupAsync()
@@ -2181,6 +2528,7 @@ public sealed class MainForm : Form
         await _engine.RevertRecordAsync(rec.RecordId, progress);
         LoadHistoryList();
         await RefreshHardwareAsync(applyRecommendedMode: false);
+        await RefreshTweakStatesAsync();
     }
 
     private async Task RevertSelectedBatchAsync()
@@ -2193,6 +2541,7 @@ public sealed class MainForm : Form
         await _engine.RevertBatchAsync(rec.BatchId, progress);
         LoadHistoryList();
         await RefreshHardwareAsync(applyRecommendedMode: false);
+        await RefreshTweakStatesAsync();
     }
 
     private async Task PollLiveMonitorAsync(bool forceSlowRefresh)
@@ -2292,7 +2641,7 @@ public sealed class MainForm : Form
 
     private async Task RunMaintenanceToolAsync(
         bool requireAdmin,
-        Func<IProgress<string>, Task<(bool Succeeded, string Summary)>> action)
+        Func<IProgress<string>, CancellationToken, Task<(bool Succeeded, string Summary)>> action)
     {
         if (_isToolRunning) return;
         if (requireAdmin && !_isAdmin)
@@ -2302,14 +2651,22 @@ public sealed class MainForm : Form
         }
 
         _isToolRunning = true;
+        _toolsCts?.Dispose();
+        _toolsCts = new CancellationTokenSource();
+        _toolsBusyBar.Visible = true;
+        _pbToolsBusy.IsIndeterminate = true;
         SetToolsButtonsEnabled(false);
         AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {_loc.T("tools.running")}");
 
         var progress = new Progress<string>(line => AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {line}"));
         try
         {
-            var (ok, summary) = await action(progress);
+            var (ok, summary) = await action(progress, _toolsCts.Token);
             AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] {(ok ? "✓" : "✗")} {summary}");
+        }
+        catch (OperationCanceledException)
+        {
+            AppendToolsLog($"[{DateTime.Now:HH:mm:ss}] [Cancelled] Task stopped by user.");
         }
         catch (Exception ex)
         {
@@ -2318,6 +2675,10 @@ public sealed class MainForm : Form
         finally
         {
             _isToolRunning = false;
+            _pbToolsBusy.IsIndeterminate = false;
+            _toolsBusyBar.Visible = false;
+            _toolsCts?.Dispose();
+            _toolsCts = null;
             SetToolsButtonsEnabled(true);
         }
     }
@@ -2330,6 +2691,7 @@ public sealed class MainForm : Form
         _btnDnsQuad9.Enabled = enabled;
         _btnDnsDhcp.Enabled = enabled;
         _btnDnsFlush.Enabled = enabled;
+        _btnNetReset.Enabled = enabled;
         _btnRunDism.Enabled = enabled;
         _btnRunSfc.Enabled = enabled;
     }
@@ -2364,6 +2726,7 @@ public sealed class MainForm : Form
             return;
         }
         _txtLog.AppendText(line + Environment.NewLine);
+        _lblLogSummary.Text = line;
     }
 
     private string GetModeDisplayName(OptimizationMode mode) => mode switch

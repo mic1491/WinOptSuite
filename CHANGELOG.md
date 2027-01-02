@@ -2,6 +2,22 @@
 
 All notable changes to **WinOptSuite** (by **Matt@it診療室**) are documented in this file.
 
+## [v3.1.0] - 2027-01-02 — Flagship Liquid Glass Aesthetics & Practicality Suite
+### Changed / UI Aesthetics Overhaul
+- **Zero Legacy `GroupBox` Across All 9 Pages**: Replaced every WinForms `GroupBox` across Overview, Live Monitor, Maintenance Tools, IT Clinic, Startup, AppX, and History with custom rounded Liquid Glass `IosSectionCard` containers.
+- **60-30-10 Color Harmony**: Unified all toolbars to a single Primary Blue action button + Translucent Glass neutral buttons + Soft Red danger buttons, eliminating noisy rainbow button bars.
+- **Native `Segoe Fluent Icons` / `Segoe MDL2 Assets` Vector Navigation**: Left sidebar buttons now render crisp monochrome Windows 10/11 vector glyphs (zero extra binary size) with clean automatic fallback.
+- **Modern iOS Controls & Cleaner Lists**: Replaced standard Windows `ProgressBar` and `CheckBox` with custom rounded gradient `IosProgressBar` (heat-colored & indeterminate marquee) and pill `IosToggleSwitch`; removed harsh `ListView` gridlines; converted Overview execution console into a **collapsible glass log drawer** (auto-expands on Apply/Preview).
+### Added / Practicality Power Upgrades
+- **System Health Score (0–100) & Diagnostic Findings (`SystemHealthScorer`)**: Live top-of-Overview health score strip evaluating RAM pressure, startup bloat, SSD TRIM, system drive free space, laptop hibernation safety, and 30-day BSOD/crash count with a copyable `ⓘ Health Details` dialog.
+- **Quantified Before vs. After Optimization Summary (`OptimizationBeforeAfterReport`)**: Automatically captures RAM and system disk metrics before and after Apply, presenting a copyable Liquid Glass summary card with counts, memory delta, freed disk space, and restore batch ID.
+- **Live Tweak State Column (`TweakStateInspector`)**: `⚡ Tweaks` now displays each item's real-time status (`✓ Active` / `○ Inactive` / `◐ Partial`) read directly from Windows Registry, Services, and HardwareProfile in the background.
+- **Indeterminate Progress & One-Click Cancel**: Added animated `IosProgressBar` + `⏹ Cancel` button wired to `CancellationTokenSource` (with clean child-process termination) in both Maintenance Tools and IT Clinic.
+- **IT Clinic Pro Field Tools**:
+  - **Emergency Network Stack Reset** (`netsh winsock reset` + `int ip reset` + `ipconfig /flushdns /release /renew`).
+  - **Winget One-Click Install Presets** (`Office Pack`, `Gaming Pack`, `Dev Pack`, adding Discord & Steam).
+  - **One-Click Remote Diagnostic Bundle (`.zip`)**: Packages `HealthReport.html`, 30-day `CrashDiagnostics_30d.txt`, `SystemSummary.json`, and app `crash.log` into a single shareable `.zip` via native `System.IO.Compression`.
+
 ## [v3.0.1] - 2027-01-02 — Liquid Glass Rendering, zh-TW/ja-JP Restore & Stability Hotfix
 ### Fixed
 - **Eliminated Black Corners on Translucent Glass Buttons (`IosControls.cs`)**: Replaced `g.Clear(Parent?.BackColor)` (which painted solid black whenever parent containers used `Color.Transparent`) with `GlassSidebarPanel.PaintParentBackdrop`, seamlessly rendering the exact parent gradient or card fill behind every translucent glass button.

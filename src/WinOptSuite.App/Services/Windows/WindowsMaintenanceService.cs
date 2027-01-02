@@ -140,6 +140,50 @@ public sealed class WindowsMaintenanceService : IMaintenanceService
         CancellationToken cancellationToken = default) =>
         RunStreamingAdminCommandAsync("sfc.exe", "/scannow", progress, cancellationToken, Encoding.Unicode);
 
+    public async Task<(bool Succeeded, string Summary)> ResetNetworkStackAsync(
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ElevationHelper.IsAdministrator())
+        {
+            return (false, "Administrator privileges required for network stack reset.");
+        }
+
+        (string File, string Args)[] steps =
+        {
+            ("netsh.exe", "winsock reset"),
+            ("netsh.exe", "int ip reset"),
+            ("ipconfig.exe", "/flushdns"),
+            ("ipconfig.exe", "/release"),
+            ("ipconfig.exe", "/renew")
+        };
+
+        int failed = 0;
+        foreach (var (file, args) in steps)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            progress?.Report($"> {file} {args}");
+            var res = await HiddenProcessRunner.RunAsync(file, args, timeoutMs: 25000, cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(res.StdOut))
+            {
+                foreach (var line in res.StdOut.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    progress?.Report(line.Trim());
+                }
+            }
+            if (res.ExitCode != 0 && file != "ipconfig.exe")
+            {
+                failed++;
+            }
+        }
+
+        string msg = failed == 0
+            ? "Network stack reset completed (Winsock + TCP/IP + DNS + DHCP). Reboot recommended."
+            : $"Network stack reset finished with {failed} warning(s). Reboot recommended.";
+        progress?.Report(msg);
+        return (failed == 0, msg);
+    }
+
     private static async Task<(bool Succeeded, string Summary)> RunStreamingAdminCommandAsync(
         string fileName,
         string arguments,
@@ -190,7 +234,21 @@ public sealed class WindowsMaintenanceService : IMaintenanceService
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
 
-        await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        using var cancelReg = cancellationToken.Register(() =>
+        {
+            try { if (!proc.HasExited) proc.Kill(); } catch { }
+        });
+
+        try
+        {
+            await proc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            progress?.Report($"[Cancelled] {fileName} was stopped by user.");
+            return (false, $"{fileName} cancelled by user.");
+        }
+
         string done = $"{fileName} finished with ExitCode={proc.ExitCode}.";
         progress?.Report(done);
         return (proc.ExitCode == 0, done);

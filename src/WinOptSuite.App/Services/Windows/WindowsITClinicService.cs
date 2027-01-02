@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Win32;
 using WinOptSuite.Core.Interfaces;
 using WinOptSuite.Core.Models;
@@ -61,6 +63,90 @@ public sealed class WindowsITClinicService : IITClinicService
             RecentMinidumps = minidumps,
             RecentCriticalEvents = events
         };
+    }
+
+    public Task<(bool Succeeded, string Summary)> ExportRemoteDiagnosticBundleAsync(
+        HealthReportData report,
+        IReadOnlyList<CrashDiagnosticEntry> crashes,
+        string destinationZipPath,
+        CancellationToken cancellationToken = default) =>
+        Task.Run<(bool Succeeded, string Summary)>(() =>
+        {
+            try
+            {
+                string? dir = Path.GetDirectoryName(destinationZipPath);
+                if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+                if (File.Exists(destinationZipPath)) File.Delete(destinationZipPath);
+
+                using var fs = new FileStream(destinationZipPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                using var archive = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false, entryNameEncoding: Encoding.UTF8);
+
+                // 1. HTML Health Report
+                WriteZipTextEntry(archive, "HealthReport.html", HealthReportBuilder.BuildHtml(report));
+
+                // 2. Crash & BSOD 30-day diagnostics
+                var sb = new StringBuilder();
+                sb.AppendLine($"WinOptSuite Remote Diagnostic Bundle — {report.MachineName} ({report.AppVersion})");
+                sb.AppendLine($"Generated: {report.GeneratedAtLocal:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine(new string('=', 72));
+                if (crashes.Count == 0)
+                {
+                    sb.AppendLine("No BSOD / Kernel-Power 41 / WHEA crash records detected in the last 30 days.");
+                }
+                else
+                {
+                    foreach (var c in crashes)
+                    {
+                        sb.AppendLine($"[{c.TimeLocal:yyyy-MM-dd HH:mm}] {c.Category} | {c.Code}");
+                        sb.AppendLine($"  Diagnosis: {c.PlainDiagnosis}");
+                        if (!string.IsNullOrWhiteSpace(c.Details)) sb.AppendLine($"  Details: {c.Details}");
+                        sb.AppendLine();
+                    }
+                }
+                WriteZipTextEntry(archive, "CrashDiagnostics_30d.txt", sb.ToString());
+
+                // 3. Machine-readable summary JSON
+                string summaryJson = JsonSerializer.Serialize(new
+                {
+                    report.MachineName,
+                    report.AppVersion,
+                    report.GeneratedAtLocal,
+                    report.StartupEnabledCount,
+                    Os = report.Hardware.Os,
+                    Cpu = report.Hardware.Cpu,
+                    Ram = report.Hardware.Ram,
+                    Power = report.Hardware.Power,
+                    Gpus = report.Hardware.Gpus,
+                    Disks = report.Hardware.Disks,
+                    CriticalEventsCount = report.RecentCriticalEvents.Count,
+                    CrashRecordsCount = crashes.Count
+                }, new JsonSerializerOptions { WriteIndented = true });
+                WriteZipTextEntry(archive, "SystemSummary.json", summaryJson);
+
+                // 4. Optional app crash.log if present
+                string appCrashLog = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "WinOptSuite",
+                    "logs",
+                    "crash.log");
+                if (File.Exists(appCrashLog))
+                {
+                    WriteZipTextEntry(archive, "WinOptSuite_crash.log", File.ReadAllText(appCrashLog));
+                }
+
+                return (true, $"Diagnostic bundle exported: {destinationZipPath}");
+            }
+            catch (Exception ex)
+            {
+                return (false, $"Failed to export diagnostic bundle: {ex.Message}");
+            }
+        }, cancellationToken);
+
+    private static void WriteZipTextEntry(ZipArchive archive, string entryName, string content)
+    {
+        var entry = archive.CreateEntry(entryName, CompressionLevel.Optimal);
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        writer.Write(content);
     }
 
     public async Task<bool> IsWingetAvailableAsync(CancellationToken cancellationToken = default)
@@ -1154,6 +1240,11 @@ public sealed class WindowsITClinicService : IITClinicService
             using var proc = Process.Start(psi);
             if (proc is null) return -1;
 
+            using var cancelReg = ct.Register(() =>
+            {
+                try { if (!proc.HasExited) proc.Kill(); } catch { }
+            });
+
             var t1 = Task.Run(async () =>
             {
                 while (!proc.StandardOutput.EndOfStream)
@@ -1174,6 +1265,11 @@ public sealed class WindowsITClinicService : IITClinicService
 
             await Task.WhenAll(t1, t2, proc.WaitForExitAsync(ct));
             return proc.ExitCode;
+        }
+        catch (OperationCanceledException)
+        {
+            progress?.Report($"[Cancelled] {fileName} stopped by user.");
+            return -2;
         }
         catch
         {

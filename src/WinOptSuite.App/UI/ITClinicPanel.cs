@@ -20,6 +20,7 @@ public sealed class ITClinicPanel : UserControl
     private readonly Action? _onJumpToForceHibernate;
 
     private bool _isBusy;
+    private CancellationTokenSource? _opCts;
 
     private Panel _subHost = null!;
     private readonly Dictionary<string, IosButton> _segButtons = new();
@@ -30,15 +31,22 @@ public sealed class ITClinicPanel : UserControl
     private Panel _subDriverData = null!;
     private Panel _subSlimming = null!;
     private Panel _subDiagTools = null!;
-    private GroupBox _grpLog = null!;
+
+    // Busy progress strip + Cancel button
+    private Panel _busyBar = null!;
+    private IosProgressBar _pbBusy = null!;
+    private IosButton _btnCancelOp = null!;
+
+    private IosSectionCard _grpLog = null!;
     private TextBox _txtLog = null!;
 
     // Sub 1: Report & Net
-    private GroupBox _grpReport = null!;
+    private IosSectionCard _grpReport = null!;
     private Button _btnExportReport = null!;
+    private Button _btnExportDiagZip = null!;
     private Button _btnExportProfile = null!;
     private Button _btnImportProfile = null!;
-    private GroupBox _grpNet = null!;
+    private IosSectionCard _grpNet = null!;
     private TextBox _txtPingHost = null!;
     private Button _btnPing = null!;
     private Button _btnPingBench = null!;
@@ -52,24 +60,27 @@ public sealed class ITClinicPanel : UserControl
     private Label _lblWingetInfo = null!;
     private Button _btnWingetInstall = null!;
     private Button _btnWingetUpgrade = null!;
+    private Button _btnPresetOffice = null!;
+    private Button _btnPresetGaming = null!;
+    private Button _btnPresetDev = null!;
     private ListView _lvWinget = null!;
 
     // Sub 3: Drivers & User Folders
-    private GroupBox _grpDrivers = null!;
+    private IosSectionCard _grpDrivers = null!;
     private Button _btnDriverBackup = null!;
     private Button _btnDriverRestore = null!;
     private Button _btnDriverScanOld = null!;
     private Button _btnDriverDelOld = null!;
     private ListView _lvDrivers = null!;
 
-    private GroupBox _grpFolders = null!;
+    private IosSectionCard _grpFolders = null!;
     private Button _btnFolderRefresh = null!;
     private Button _btnFolderBackup = null!;
     private Button _btnFolderRelocate = null!;
     private ListView _lvFolders = null!;
 
     // Sub 4: Slimming
-    private GroupBox _grpSlim = null!;
+    private IosSectionCard _grpSlim = null!;
     private Button _btnSlimScan = null!;
     private Button _btnSlimWinSxS = null!;
     private Button _btnSlimBrowser = null!;
@@ -77,18 +88,18 @@ public sealed class ITClinicPanel : UserControl
     private ListView _lvLargeFolders = null!;
 
     // Sub 5: Crash Diagnostics, File Locksmith & Hosts
-    private GroupBox _grpCrash = null!;
+    private IosSectionCard _grpCrash = null!;
     private Button _btnCrashScan = null!;
     private Button _btnSleepStudy = null!;
     private Button _btnQuickHibernate = null!;
     private ListView _lvCrashes = null!;
-    private GroupBox _grpFileLock = null!;
+    private IosSectionCard _grpFileLock = null!;
     private TextBox _txtLockFile = null!;
     private Button _btnLockBrowse = null!;
     private Button _btnLockScan = null!;
     private Button _btnLockKill = null!;
     private ListView _lvLockProcs = null!;
-    private GroupBox _grpHosts = null!;
+    private IosSectionCard _grpHosts = null!;
     private Button _btnHostsLoad = null!;
     private Button _btnHostsSave = null!;
     private Button _btnHostsRestore = null!;
@@ -118,7 +129,8 @@ public sealed class ITClinicPanel : UserControl
 
     private void BuildUi()
     {
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4 };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 74));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 26));
@@ -152,6 +164,23 @@ public sealed class ITClinicPanel : UserControl
         }
         root.Controls.Add(segTrack, 0, 0);
 
+        // Busy progress + Cancel bar (hidden when idle)
+        _busyBar = new Panel { Dock = DockStyle.Top, Height = 34, Visible = false, Margin = new Padding(0, 0, 0, 4), BackColor = Color.Transparent };
+        _btnCancelOp = IosPalette.CreateDangerButton(false);
+        _btnCancelOp.Dock = DockStyle.Right;
+        _btnCancelOp.AutoSize = false;
+        _btnCancelOp.Width = 104;
+        _btnCancelOp.Height = 28;
+        _btnCancelOp.Margin = new Padding(8, 2, 0, 2);
+        _btnCancelOp.Click += (_, _) => CancelCurrentOperation();
+
+        _pbBusy = new IosProgressBar { Dock = DockStyle.Fill, Height = 8, AutoHeatColor = false, Margin = new Padding(0, 12, 10, 12) };
+        var pbWrap = new Panel { Dock = DockStyle.Fill, Padding = new Padding(2, 11, 10, 11), BackColor = Color.Transparent };
+        pbWrap.Controls.Add(_pbBusy);
+        _busyBar.Controls.Add(pbWrap);
+        _busyBar.Controls.Add(_btnCancelOp);
+        root.Controls.Add(_busyBar, 0, 1);
+
         _subHost = new Panel { Dock = DockStyle.Fill, Margin = new Padding(0) };
         _subReport = CreateSubPage("report");
         _subWinget = CreateSubPage("winget");
@@ -171,29 +200,30 @@ public sealed class ITClinicPanel : UserControl
             _subHost.Controls.Add(p);
         }
         SwitchSubPage("report");
-        root.Controls.Add(_subHost, 0, 1);
+        root.Controls.Add(_subHost, 0, 2);
 
-        _grpLog = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
+        _grpLog = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0, 6, 0, 0) };
         _txtLog = new TextBox
         {
             Tag = "console_log",
             Dock = DockStyle.Fill,
             Multiline = true,
             ReadOnly = true,
+            BorderStyle = BorderStyle.None,
             ScrollBars = ScrollBars.Vertical,
-            BackColor = Color.FromArgb(20, 20, 24),
-            ForeColor = Color.FromArgb(235, 235, 240),
+            BackColor = Color.FromArgb(18, 24, 38),
+            ForeColor = Color.FromArgb(226, 232, 240),
             Font = new Font("Consolas", 8.8f)
         };
-        _grpLog.Controls.Add(_txtLog);
-        root.Controls.Add(_grpLog, 0, 2);
+        _grpLog.Content.Controls.Add(_txtLog);
+        root.Controls.Add(_grpLog, 0, 3);
 
         Controls.Add(root);
     }
 
     private Panel CreateSubPage(string key)
     {
-        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(2) };
+        var p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0) };
         _subPages[key] = p;
         return p;
     }
@@ -205,8 +235,10 @@ public sealed class ITClinicPanel : UserControl
         foreach (var (k, btn) in _segButtons)
         {
             bool active = k == key;
-            btn.PillBackColor = active ? IosPalette.Blue(false) : Color.FromArgb(142, 142, 147);
-            btn.PillForeColor = Color.White;
+            btn.IsGlass = !active;
+            btn.Tag = active ? "btn_primary" : "glass_neutral";
+            btn.PillBackColor = active ? IosPalette.Blue(btn.IsDark) : Color.White;
+            btn.PillForeColor = active ? Color.White : IosPalette.TextPrimary(btn.IsDark);
             btn.Invalidate();
         }
     }
@@ -217,31 +249,33 @@ public sealed class ITClinicPanel : UserControl
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _grpReport = new GroupBox { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
-        var rBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        _btnExportReport = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnExportProfile = MakeBtn(Color.FromArgb(16, 137, 62));
-        _btnImportProfile = MakeBtn(Color.FromArgb(71, 85, 105));
+        _grpReport = new IosSectionCard(autoSizeContent: true) { Dock = DockStyle.Top };
+        var rBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnExportReport = IosPalette.CreatePrimaryButton(false);
+        _btnExportDiagZip = IosPalette.CreateGlassButton(false);
+        _btnExportProfile = IosPalette.CreateGlassButton(false);
+        _btnImportProfile = IosPalette.CreateGlassButton(false);
         _btnExportReport.Click += async (_, _) => await GenerateHealthReportAsync();
+        _btnExportDiagZip.Click += async (_, _) => await ExportDiagnosticZipAsync();
         _btnExportProfile.Click += (_, _) => _onExportProfile();
         _btnImportProfile.Click += (_, _) => _onImportProfile();
-        rBar.Controls.AddRange(new Control[] { _btnExportReport, _btnExportProfile, _btnImportProfile });
-        _grpReport.Controls.Add(rBar);
+        rBar.Controls.AddRange(new Control[] { _btnExportReport, _btnExportDiagZip, _btnExportProfile, _btnImportProfile });
+        _grpReport.Content.Controls.Add(rBar);
         layout.Controls.Add(_grpReport, 0, 0);
 
-        _grpNet = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        var nLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpNet = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        var nLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         nLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         nLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var nBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-        _txtPingHost = new TextBox { Width = 120, Text = "1.1.1.1", Margin = new Padding(0, 4, 6, 0) };
-        _btnPing = MakeBtn(Color.FromArgb(2, 132, 199));
-        _btnPingBench = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnWifiScan = MakeBtn(Color.FromArgb(71, 85, 105));
-        _btnWifiCopy = MakeBtn(Color.FromArgb(22, 163, 74));
-        _btnWifiExport = MakeBtn(Color.FromArgb(217, 119, 6));
-        _btnWifiImport = MakeBtn(Color.FromArgb(124, 58, 237));
+        var nBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _txtPingHost = new TextBox { Width = 120, Text = "1.1.1.1", Margin = new Padding(0, 5, 6, 4) };
+        _btnPing = IosPalette.CreatePrimaryButton(false);
+        _btnPingBench = IosPalette.CreateGlassButton(false);
+        _btnWifiScan = IosPalette.CreateGlassButton(false);
+        _btnWifiCopy = IosPalette.CreateGlassButton(false);
+        _btnWifiExport = IosPalette.CreateGlassButton(false);
+        _btnWifiImport = IosPalette.CreateGlassButton(false);
         _btnPing.Click += async (_, _) => await RunPingAsync();
         _btnPingBench.Click += async (_, _) => await RunMultiNodePingAsync();
         _btnWifiScan.Click += async (_, _) => await LoadWifiAsync();
@@ -262,36 +296,43 @@ public sealed class ITClinicPanel : UserControl
         nBar.Controls.AddRange(new Control[] { _txtPingHost, _btnPing, _btnPingBench, _btnWifiScan, _btnWifiCopy, _btnWifiExport, _btnWifiImport });
         nLayout.Controls.Add(nBar, 0, 0);
 
-        _lvWifi = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvWifi = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvWifi.Columns.Add("", 240);
         _lvWifi.Columns.Add("", 180);
         _lvWifi.Columns.Add("", 320);
         nLayout.Controls.Add(_lvWifi, 0, 1);
 
-        _grpNet.Controls.Add(nLayout);
+        _grpNet.Content.Controls.Add(nLayout);
         layout.Controls.Add(_grpNet, 0, 1);
         _subReport.Controls.Add(layout);
     }
 
     private void BuildWingetSubTab()
     {
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+        var card = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.Transparent };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        _lblWingetInfo = new Label { AutoSize = true, Margin = new Padding(2, 2, 2, 6) };
+        _lblWingetInfo = new Label { AutoSize = true, Margin = new Padding(2, 0, 2, 6), BackColor = Color.Transparent };
         layout.Controls.Add(_lblWingetInfo, 0, 0);
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 0, 0, 6) };
-        _btnWingetInstall = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnWingetUpgrade = MakeBtn(Color.FromArgb(16, 137, 62));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(0, 0, 0, 6), BackColor = Color.Transparent };
+        _btnWingetInstall = IosPalette.CreatePrimaryButton(false);
+        _btnWingetUpgrade = IosPalette.CreateGlassButton(false);
+        _btnPresetOffice = IosPalette.CreateGlassButton(false);
+        _btnPresetGaming = IosPalette.CreateGlassButton(false);
+        _btnPresetDev = IosPalette.CreateGlassButton(false);
         _btnWingetInstall.Click += async (_, _) => await InstallSelectedWingetAsync();
-        _btnWingetUpgrade.Click += async (_, _) => await RunActionAsync(false, p => _clinic.UpgradeAllWingetAppsAsync(p));
-        bar.Controls.AddRange(new Control[] { _btnWingetInstall, _btnWingetUpgrade });
+        _btnWingetUpgrade.Click += async (_, _) => await RunActionAsync(false, (p, ct) => _clinic.UpgradeAllWingetAppsAsync(p, ct));
+        _btnPresetOffice.Click += (_, _) => ApplyWingetPreset(WingetPreset.OfficeEssentials);
+        _btnPresetGaming.Click += (_, _) => ApplyWingetPreset(WingetPreset.GamingPack);
+        _btnPresetDev.Click += (_, _) => ApplyWingetPreset(WingetPreset.DevPack);
+        bar.Controls.AddRange(new Control[] { _btnWingetInstall, _btnWingetUpgrade, _btnPresetOffice, _btnPresetGaming, _btnPresetDev });
         layout.Controls.Add(bar, 0, 1);
 
-        _lvWinget = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true };
+        _lvWinget = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvWinget.Columns.Add("", 200);
         _lvWinget.Columns.Add("", 110);
         _lvWinget.Columns.Add("", 240);
@@ -305,7 +346,23 @@ public sealed class ITClinicPanel : UserControl
             _lvWinget.Items.Add(lvi);
         }
         layout.Controls.Add(_lvWinget, 0, 2);
-        _subWinget.Controls.Add(layout);
+        card.Content.Controls.Add(layout);
+        _subWinget.Controls.Add(card);
+    }
+
+    private void ApplyWingetPreset(WingetPreset preset)
+    {
+        var ids = new HashSet<string>(WingetCatalog.GetPresetIds(preset), StringComparer.OrdinalIgnoreCase);
+        _lvWinget.BeginUpdate();
+        foreach (ListViewItem lvi in _lvWinget.Items)
+        {
+            if (lvi.Tag is WingetAppEntry app)
+            {
+                lvi.Checked = ids.Contains(app.WingetId);
+            }
+        }
+        _lvWinget.EndUpdate();
+        AppendLog($"[winget] Applied preset {preset} ({ids.Count} apps selected).");
     }
 
     private void BuildDriverDataSubTab()
@@ -314,17 +371,16 @@ public sealed class ITClinicPanel : UserControl
         split.RowStyles.Add(new RowStyle(SizeType.Percent, 54));
         split.RowStyles.Add(new RowStyle(SizeType.Percent, 46));
 
-        // Top: Driver Backup / Restore / Old DriverStore Cleanup
-        _grpDrivers = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        var dLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpDrivers = new IosSectionCard { Dock = DockStyle.Fill };
+        var dLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         dLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         dLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var dBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        _btnDriverBackup = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnDriverRestore = MakeBtn(Color.FromArgb(16, 137, 62));
-        _btnDriverScanOld = MakeBtn(Color.FromArgb(71, 85, 105));
-        _btnDriverDelOld = MakeBtn(Color.FromArgb(217, 119, 6));
+        var dBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnDriverBackup = IosPalette.CreatePrimaryButton(false);
+        _btnDriverRestore = IosPalette.CreateGlassButton(false);
+        _btnDriverScanOld = IosPalette.CreateGlassButton(false);
+        _btnDriverDelOld = IosPalette.CreateDangerButton(false);
         _btnDriverBackup.Click += async (_, _) => await BackupDriversAsync();
         _btnDriverRestore.Click += async (_, _) => await RestoreDriversAsync();
         _btnDriverScanOld.Click += async (_, _) => await ScanOldDriversAsync();
@@ -332,38 +388,37 @@ public sealed class ITClinicPanel : UserControl
         dBar.Controls.AddRange(new Control[] { _btnDriverBackup, _btnDriverRestore, _btnDriverScanOld, _btnDriverDelOld });
         dLayout.Controls.Add(dBar, 0, 0);
 
-        _lvDrivers = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true };
+        _lvDrivers = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvDrivers.Columns.Add("", 110);
         _lvDrivers.Columns.Add("", 190);
         _lvDrivers.Columns.Add("", 190);
         _lvDrivers.Columns.Add("", 140);
         _lvDrivers.Columns.Add("", 200);
         dLayout.Controls.Add(_lvDrivers, 0, 1);
-        _grpDrivers.Controls.Add(dLayout);
+        _grpDrivers.Content.Controls.Add(dLayout);
         split.Controls.Add(_grpDrivers, 0, 0);
 
-        // Bottom: Desktop / Documents / Pictures Backup & Safe Relocate
-        _grpFolders = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        var fLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpFolders = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        var fLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         fLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         fLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var fBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        _btnFolderRefresh = MakeBtn(Color.FromArgb(71, 85, 105));
-        _btnFolderBackup = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnFolderRelocate = MakeBtn(Color.FromArgb(217, 119, 6));
+        var fBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnFolderBackup = IosPalette.CreatePrimaryButton(false);
+        _btnFolderRelocate = IosPalette.CreateGlassButton(false);
+        _btnFolderRefresh = IosPalette.CreateGlassButton(false);
         _btnFolderRefresh.Click += async (_, _) => await RefreshUserFoldersAsync();
         _btnFolderBackup.Click += async (_, _) => await BackupUserFoldersAsync();
         _btnFolderRelocate.Click += async (_, _) => await RelocateSelectedFolderAsync();
-        fBar.Controls.AddRange(new Control[] { _btnFolderRefresh, _btnFolderBackup, _btnFolderRelocate });
+        fBar.Controls.AddRange(new Control[] { _btnFolderBackup, _btnFolderRelocate, _btnFolderRefresh });
         fLayout.Controls.Add(fBar, 0, 0);
 
-        _lvFolders = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = true };
+        _lvFolders = new ListView { Dock = DockStyle.Fill, View = View.Details, CheckBoxes = true, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvFolders.Columns.Add("", 180);
         _lvFolders.Columns.Add("", 120);
         _lvFolders.Columns.Add("", 540);
         fLayout.Controls.Add(_lvFolders, 0, 1);
-        _grpFolders.Controls.Add(fLayout);
+        _grpFolders.Content.Controls.Add(fLayout);
         split.Controls.Add(_grpFolders, 0, 1);
 
         _subDriverData.Controls.Add(split);
@@ -371,29 +426,29 @@ public sealed class ITClinicPanel : UserControl
 
     private void BuildSlimmingSubTab()
     {
-        _grpSlim = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(8) };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpSlim = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
-        _btnSlimScan = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnSlimWinSxS = MakeBtn(Color.FromArgb(217, 119, 6));
-        _btnSlimBrowser = MakeBtn(Color.FromArgb(16, 137, 62));
-        _btnSlimShader = MakeBtn(Color.FromArgb(124, 58, 237));
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnSlimScan = IosPalette.CreatePrimaryButton(false);
+        _btnSlimWinSxS = IosPalette.CreateGlassButton(false);
+        _btnSlimBrowser = IosPalette.CreateGlassButton(false);
+        _btnSlimShader = IosPalette.CreateGlassButton(false);
         _btnSlimScan.Click += async (_, _) => await ScanLargeFoldersAsync();
-        _btnSlimWinSxS.Click += async (_, _) => await RunActionAsync(true, p => _clinic.RunWinSxSCleanupAsync(p));
-        _btnSlimBrowser.Click += async (_, _) => await RunActionAsync(false, p => _clinic.CleanBrowserCachesAsync(p));
-        _btnSlimShader.Click += async (_, _) => await RunActionAsync(false, p => _clinic.CleanGpuShaderCacheAsync(p));
+        _btnSlimWinSxS.Click += async (_, _) => await RunActionAsync(true, (p, ct) => _clinic.RunWinSxSCleanupAsync(p, ct));
+        _btnSlimBrowser.Click += async (_, _) => await RunActionAsync(false, (p, ct) => _clinic.CleanBrowserCachesAsync(p, ct));
+        _btnSlimShader.Click += async (_, _) => await RunActionAsync(false, (p, ct) => _clinic.CleanGpuShaderCacheAsync(p, ct));
         bar.Controls.AddRange(new Control[] { _btnSlimScan, _btnSlimWinSxS, _btnSlimBrowser, _btnSlimShader });
         layout.Controls.Add(bar, 0, 0);
 
-        _lvLargeFolders = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvLargeFolders = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvLargeFolders.Columns.Add("", 650);
         _lvLargeFolders.Columns.Add("", 150);
         layout.Controls.Add(_lvLargeFolders, 0, 1);
 
-        _grpSlim.Controls.Add(layout);
+        _grpSlim.Content.Controls.Add(layout);
         _subSlimming.Controls.Add(_grpSlim);
     }
 
@@ -405,15 +460,14 @@ public sealed class ITClinicPanel : UserControl
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 52));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 48));
 
-        // Top-Left + Top-Right span: BSOD / Crash Analyzer
-        _grpCrash = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
-        var cLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpCrash = new IosSectionCard { Dock = DockStyle.Fill };
+        var cLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         cLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         cLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-        _btnCrashScan = MakeBtn(Color.FromArgb(220, 38, 38));
-        _btnSleepStudy = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnQuickHibernate = MakeBtn(Color.FromArgb(88, 86, 214));
+        var cBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnCrashScan = IosPalette.CreatePrimaryButton(false);
+        _btnSleepStudy = IosPalette.CreateGlassButton(false);
+        _btnQuickHibernate = IosPalette.CreateGlassButton(false);
         _btnCrashScan.Click += async (_, _) => await ScanCrashesAsync();
         _btnSleepStudy.Click += async (_, _) => await RunSleepStudyAsync();
         _btnQuickHibernate.Click += (_, _) => _onJumpToForceHibernate?.Invoke();
@@ -421,26 +475,25 @@ public sealed class ITClinicPanel : UserControl
         cBar.Controls.AddRange(new Control[] { _btnCrashScan, _btnSleepStudy, _btnQuickHibernate });
         cLayout.Controls.Add(cBar, 0, 0);
 
-        _lvCrashes = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvCrashes = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvCrashes.Columns.Add("", 125);
         _lvCrashes.Columns.Add("", 110);
         _lvCrashes.Columns.Add("", 90);
         _lvCrashes.Columns.Add("", 460);
         cLayout.Controls.Add(_lvCrashes, 0, 1);
-        _grpCrash.Controls.Add(cLayout);
+        _grpCrash.Content.Controls.Add(cLayout);
         layout.Controls.Add(_grpCrash, 0, 0);
         layout.SetColumnSpan(_grpCrash, 2);
 
-        // Bottom-Left: File Locksmith
-        _grpFileLock = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
-        var fLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpFileLock = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 6, 0) };
+        var fLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         fLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         fLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var fBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-        _txtLockFile = new TextBox { Width = 170, Margin = new Padding(0, 4, 6, 0) };
-        _btnLockBrowse = MakeBtn(Color.FromArgb(71, 85, 105));
-        _btnLockScan = MakeBtn(Color.FromArgb(14, 116, 144));
-        _btnLockKill = MakeBtn(Color.FromArgb(220, 38, 38));
+        var fBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _txtLockFile = new TextBox { Width = 170, Margin = new Padding(0, 5, 6, 4) };
+        _btnLockBrowse = IosPalette.CreateGlassButton(false);
+        _btnLockScan = IosPalette.CreatePrimaryButton(false);
+        _btnLockKill = IosPalette.CreateDangerButton(false);
         _btnLockBrowse.Click += (_, _) =>
         {
             using var ofd = new OpenFileDialog { CheckFileExists = true };
@@ -454,23 +507,22 @@ public sealed class ITClinicPanel : UserControl
         fBar.Controls.AddRange(new Control[] { _txtLockFile, _btnLockBrowse, _btnLockScan, _btnLockKill });
         fLayout.Controls.Add(fBar, 0, 0);
 
-        _lvLockProcs = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
+        _lvLockProcs = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = false, BorderStyle = BorderStyle.None };
         _lvLockProcs.Columns.Add("", 65);
         _lvLockProcs.Columns.Add("", 150);
         _lvLockProcs.Columns.Add("", 190);
         fLayout.Controls.Add(_lvLockProcs, 0, 1);
-        _grpFileLock.Controls.Add(fLayout);
+        _grpFileLock.Content.Controls.Add(fLayout);
         layout.Controls.Add(_grpFileLock, 0, 1);
 
-        // Bottom-Right: Hosts Editor
-        _grpHosts = new GroupBox { Dock = DockStyle.Fill, Padding = new Padding(6) };
-        var hLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        _grpHosts = new IosSectionCard { Dock = DockStyle.Fill, Margin = new Padding(0) };
+        var hLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.Transparent };
         hLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         hLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var hBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-        _btnHostsLoad = MakeBtn(Color.FromArgb(71, 85, 105));
-        _btnHostsSave = MakeBtn(Color.FromArgb(22, 163, 74));
-        _btnHostsRestore = MakeBtn(Color.FromArgb(217, 119, 6));
+        var hBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true, BackColor = Color.Transparent };
+        _btnHostsLoad = IosPalette.CreateGlassButton(false);
+        _btnHostsSave = IosPalette.CreatePrimaryButton(false);
+        _btnHostsRestore = IosPalette.CreateGlassButton(false);
         _btnHostsLoad.Click += async (_, _) => await LoadHostsAsync();
         _btnHostsSave.Click += async (_, _) => await SaveHostsAsync();
         _btnHostsRestore.Click += async (_, _) => await RestoreHostsAsync();
@@ -486,7 +538,7 @@ public sealed class ITClinicPanel : UserControl
             Font = new Font("Consolas", 8.5f)
         };
         hLayout.Controls.Add(_txtHosts, 0, 1);
-        _grpHosts.Controls.Add(hLayout);
+        _grpHosts.Content.Controls.Add(hLayout);
         layout.Controls.Add(_grpHosts, 1, 1);
 
         _subDiagTools.Controls.Add(layout);
@@ -500,10 +552,12 @@ public sealed class ITClinicPanel : UserControl
         _segButtons["slimming"].Text = _loc.T("clinic.sub_slimming");
         _segButtons["diag_tools"].Text = _loc.T("clinic.sub_diag_tools");
         foreach (var b in _segButtons.Values) b.Invalidate();
+        _btnCancelOp.Text = _loc.T("ui.cancel_task");
         _grpLog.Text = _loc.T("clinic.log_title");
 
         _grpReport.Text = _loc.T("clinic.report_group");
         _btnExportReport.Text = _loc.T("clinic.export_report_btn");
+        _btnExportDiagZip.Text = _loc.T("clinic.export_diag_zip_btn");
         _btnExportProfile.Text = _loc.T("clinic.export_profile_btn");
         _btnImportProfile.Text = _loc.T("clinic.import_profile_btn");
 
@@ -521,6 +575,9 @@ public sealed class ITClinicPanel : UserControl
         _lblWingetInfo.Text = _loc.T("clinic.winget_info");
         _btnWingetInstall.Text = _loc.T("clinic.winget_install_btn");
         _btnWingetUpgrade.Text = _loc.T("clinic.winget_upgrade_btn");
+        _btnPresetOffice.Text = _loc.T("clinic.winget_preset_office");
+        _btnPresetGaming.Text = _loc.T("clinic.winget_preset_gaming");
+        _btnPresetDev.Text = _loc.T("clinic.winget_preset_dev");
         _lvWinget.Columns[0].Text = _loc.T("clinic.winget_col_name");
         _lvWinget.Columns[1].Text = _loc.T("clinic.winget_col_cat");
         _lvWinget.Columns[2].Text = _loc.T("clinic.winget_col_id");
@@ -584,17 +641,46 @@ public sealed class ITClinicPanel : UserControl
         }
     }
 
+    private CancellationToken BeginBusy()
+    {
+        _isBusy = true;
+        _opCts?.Dispose();
+        _opCts = new CancellationTokenSource();
+        _busyBar.Visible = true;
+        _pbBusy.IsIndeterminate = true;
+        return _opCts.Token;
+    }
+
+    private void EndBusy()
+    {
+        _isBusy = false;
+        _pbBusy.IsIndeterminate = false;
+        _busyBar.Visible = false;
+        _opCts?.Dispose();
+        _opCts = null;
+    }
+
+    private void CancelCurrentOperation()
+    {
+        try
+        {
+            _opCts?.Cancel();
+            AppendLog("[Cancel] Requested stop for active task...");
+        }
+        catch { }
+    }
+
     private async Task GenerateHealthReportAsync()
     {
         if (_isBusy) return;
-        _isBusy = true;
+        var ct = BeginBusy();
         try
         {
             AppendLog("[Report] Collecting hardware, SSD health, BSOD minidumps, and critical events...");
             var (hw, live, startups, ver) = await _getReportContextAsync();
             if (hw is null) return;
 
-            var report = await _clinic.CollectHealthReportAsync(hw, live, startups, ver);
+            var report = await _clinic.CollectHealthReportAsync(hw, live, startups, ver, ct);
             string html = HealthReportBuilder.BuildHtml(report);
 
             using var sfd = new SaveFileDialog
@@ -608,13 +694,66 @@ public sealed class ITClinicPanel : UserControl
             AppendLog($"[Report] ✓ Saved: {sfd.FileName}");
             Process.Start(new ProcessStartInfo { FileName = sfd.FileName, UseShellExecute = true });
         }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Report] Cancelled.");
+        }
         catch (Exception ex)
         {
             AppendLog($"[Report] ✗ {ex.Message}");
         }
         finally
         {
-            _isBusy = false;
+            EndBusy();
+        }
+    }
+
+    private async Task ExportDiagnosticZipAsync()
+    {
+        if (_isBusy) return;
+        using var sfd = new SaveFileDialog
+        {
+            Filter = "Diagnostic Bundle (*.zip)|*.zip",
+            FileName = $"WinOptSuite_DiagBundle_{Environment.MachineName}_{DateTime.Now:yyyyMMdd_HHmm}.zip"
+        };
+        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+        var ct = BeginBusy();
+        try
+        {
+            AppendLog("[Diag ZIP] Collecting health report, 30-day BSOD/EventLog diagnosis, and system summary...");
+            var (hw, live, startups, ver) = await _getReportContextAsync();
+            if (hw is null) return;
+
+            var report = await _clinic.CollectHealthReportAsync(hw, live, startups, ver, ct);
+            var crashes = await _clinic.AnalyzeRecentCrashesAsync(30, ct);
+            var (ok, summary) = await _clinic.ExportRemoteDiagnosticBundleAsync(report, crashes, sfd.FileName, ct);
+            AppendLog($"[Diag ZIP] {(ok ? "✓" : "✗")} {summary}");
+            if (ok && File.Exists(sfd.FileName))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = $"/select,\"{sfd.FileName}\"",
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Diag ZIP] Cancelled.");
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[Diag ZIP] ✗ {ex.Message}");
+        }
+        finally
+        {
+            EndBusy();
         }
     }
 
@@ -658,7 +797,7 @@ public sealed class ITClinicPanel : UserControl
             .ToList();
         if (ids.Count == 0) return;
 
-        await RunActionAsync(false, p => _clinic.InstallWingetAppsAsync(ids, p));
+        await RunActionAsync(false, (p, ct) => _clinic.InstallWingetAppsAsync(ids, p, ct));
     }
 
     private async Task BackupDriversAsync()
@@ -668,7 +807,7 @@ public sealed class ITClinicPanel : UserControl
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         string target = Path.Combine(fbd.SelectedPath, $"DriversBackup_{Environment.MachineName}_{DateTime.Now:yyyyMMdd}");
-        await RunActionAsync(true, p => _clinic.BackupDriversAsync(target, p));
+        await RunActionAsync(true, (p, ct) => _clinic.BackupDriversAsync(target, p, ct));
     }
 
     private async Task RestoreDriversAsync()
@@ -677,7 +816,7 @@ public sealed class ITClinicPanel : UserControl
         using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.driver_restore_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
-        await RunActionAsync(true, p => _clinic.RestoreDriversAsync(fbd.SelectedPath, p));
+        await RunActionAsync(true, (p, ct) => _clinic.RestoreDriversAsync(fbd.SelectedPath, p, ct));
     }
 
     private async Task ScanOldDriversAsync()
@@ -707,7 +846,7 @@ public sealed class ITClinicPanel : UserControl
             .ToList();
         if (infs.Count == 0) return;
 
-        await RunActionAsync(true, p => _clinic.DeleteOldDriverPackagesAsync(infs, p));
+        await RunActionAsync(true, (p, ct) => _clinic.DeleteOldDriverPackagesAsync(infs, p, ct));
         await ScanOldDriversAsync();
     }
 
@@ -747,7 +886,7 @@ public sealed class ITClinicPanel : UserControl
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
 
         string dest = Path.Combine(fbd.SelectedPath, $"UserBackup_{Environment.UserName}_{DateTime.Now:yyyyMMdd}");
-        await RunActionAsync(false, p => _clinic.BackupUserFoldersAsync(kinds, dest, p));
+        await RunActionAsync(false, (p, ct) => _clinic.BackupUserFoldersAsync(kinds, dest, p, ct));
     }
 
     private async Task RelocateSelectedFolderAsync()
@@ -766,19 +905,19 @@ public sealed class ITClinicPanel : UserControl
             MessageBoxIcon.Question);
         if (confirm != DialogResult.Yes) return;
 
-        await RunActionAsync(false, p => _clinic.RelocateUserFolderAsync(info.Kind, targetPath, p));
+        await RunActionAsync(false, (p, ct) => _clinic.RelocateUserFolderAsync(info.Kind, targetPath, p, ct));
         await RefreshUserFoldersAsync();
     }
 
     private async Task ScanLargeFoldersAsync()
     {
         if (_isBusy) return;
-        _isBusy = true;
+        var ct = BeginBusy();
         try
         {
             string sysRoot = Path.GetPathRoot(Environment.SystemDirectory) ?? @"C:\";
             AppendLog($"[Slim] Scanning top 20 largest folders on {sysRoot}...");
-            var items = await _clinic.ScanTopLargeFoldersAsync(sysRoot, 20);
+            var items = await _clinic.ScanTopLargeFoldersAsync(sysRoot, 20, ct);
             _lvLargeFolders.BeginUpdate();
             _lvLargeFolders.Items.Clear();
             foreach (var f in items)
@@ -790,20 +929,24 @@ public sealed class ITClinicPanel : UserControl
             _lvLargeFolders.EndUpdate();
             AppendLog($"[Slim] Scan complete ({items.Count} folders).");
         }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Slim] Scan cancelled.");
+        }
         finally
         {
-            _isBusy = false;
+            EndBusy();
         }
     }
 
     private async Task RunMultiNodePingAsync()
     {
         if (_isBusy) return;
-        _isBusy = true;
+        var ct = BeginBusy();
         try
         {
             AppendLog("[Ping Benchmark] Testing 5 major DNS / network nodes concurrently...");
-            var results = await _clinic.RunMultiNodePingBenchmarkAsync();
+            var results = await _clinic.RunMultiNodePingBenchmarkAsync(ct);
             foreach (var r in results)
             {
                 if (r.Result.Received == 0)
@@ -823,9 +966,13 @@ public sealed class ITClinicPanel : UserControl
                 AppendLog($"[Ping Benchmark] ★ Fastest node: {best.Label} ({best.Host}) — {best.Result.AvgMs} ms");
             }
         }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Ping Benchmark] Cancelled.");
+        }
         finally
         {
-            _isBusy = false;
+            EndBusy();
         }
     }
 
@@ -834,25 +981,25 @@ public sealed class ITClinicPanel : UserControl
         using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.wifi_export_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
         string dest = Path.Combine(fbd.SelectedPath, $"WiFiBackup_{DateTime.Now:yyyyMMdd}");
-        await RunActionAsync(false, p => _clinic.ExportWifiProfilesAsync(dest, p));
+        await RunActionAsync(false, (p, ct) => _clinic.ExportWifiProfilesAsync(dest, p, ct));
     }
 
     private async Task ImportWifiAsync()
     {
         using var fbd = new FolderBrowserDialog { Description = _loc.T("clinic.wifi_import_btn") };
         if (fbd.ShowDialog(this) != DialogResult.OK) return;
-        await RunActionAsync(true, p => _clinic.ImportWifiProfilesAsync(fbd.SelectedPath, p));
+        await RunActionAsync(true, (p, ct) => _clinic.ImportWifiProfilesAsync(fbd.SelectedPath, p, ct));
         await LoadWifiAsync();
     }
 
     private async Task ScanCrashesAsync()
     {
         if (_isBusy) return;
-        _isBusy = true;
+        var ct = BeginBusy();
         try
         {
             AppendLog("[Crash Diag] Scanning last 30 days of Minidump & System Event Log (BSOD / Kernel-Power 41 / WHEA)...");
-            var items = await _clinic.AnalyzeRecentCrashesAsync(30);
+            var items = await _clinic.AnalyzeRecentCrashesAsync(30, ct);
             _lvCrashes.BeginUpdate();
             _lvCrashes.Items.Clear();
             foreach (var c in items)
@@ -868,9 +1015,13 @@ public sealed class ITClinicPanel : UserControl
                 ? "[Crash Diag] ✓ No BSOD / Kernel-Power 41 / WHEA crashes found in the last 30 days."
                 : $"[Crash Diag] Found {items.Count} crash / critical event(s) in the last 30 days.");
         }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Crash Diag] Cancelled.");
+        }
         finally
         {
-            _isBusy = false;
+            EndBusy();
         }
     }
 
@@ -879,11 +1030,11 @@ public sealed class ITClinicPanel : UserControl
         if (_isBusy) return;
         if (!EnsureAdmin()) return;
 
-        _isBusy = true;
+        var ct = BeginBusy();
         var progress = new Progress<string>(line => AppendLog(line));
         try
         {
-            var (ok, summary, reportPath) = await _clinic.RunSleepStudyReportAsync(progress);
+            var (ok, summary, reportPath) = await _clinic.RunSleepStudyReportAsync(progress, ct);
             AppendLog($"{(ok ? "✓" : "✗")} {summary}");
             if (ok && !string.IsNullOrWhiteSpace(reportPath) && File.Exists(reportPath))
             {
@@ -894,59 +1045,40 @@ public sealed class ITClinicPanel : UserControl
                 catch { }
             }
         }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[SleepStudy] Cancelled.");
+        }
         finally
         {
-            _isBusy = false;
+            EndBusy();
         }
     }
 
     private async Task ScanFileLockAsync()
     {
-        if (_isBusy) return;
-        string path = _txtLockFile.Text.Trim();
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        string path = _txtLockFile.Text.Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(path)) return;
+        AppendLog($"[File Locksmith] Checking processes locking: {path}");
+        var list = await _clinic.FindLockingProcessesAsync(path);
+        _lvLockProcs.BeginUpdate();
+        _lvLockProcs.Items.Clear();
+        foreach (var p in list)
         {
-            AppendLog("[File Locksmith] Please select an existing file first.");
-            return;
+            var lvi = new ListViewItem(p.ProcessId.ToString()) { Tag = p };
+            lvi.SubItems.Add(p.ProcessName);
+            lvi.SubItems.Add(p.Description);
+            _lvLockProcs.Items.Add(lvi);
         }
-
-        _isBusy = true;
-        try
-        {
-            var procs = await _clinic.FindLockingProcessesAsync(path);
-            _lvLockProcs.BeginUpdate();
-            _lvLockProcs.Items.Clear();
-            foreach (var p in procs)
-            {
-                var lvi = new ListViewItem(p.ProcessId.ToString()) { Tag = p };
-                lvi.SubItems.Add(p.ProcessName + (p.IsSystemProtected ? " [Protected]" : ""));
-                lvi.SubItems.Add(p.Description);
-                _lvLockProcs.Items.Add(lvi);
-            }
-            _lvLockProcs.EndUpdate();
-            AppendLog(procs.Count == 0
-                ? $"[File Locksmith] No locking processes found for {Path.GetFileName(path)}."
-                : $"[File Locksmith] Found {procs.Count} process(es) locking {Path.GetFileName(path)}.");
-        }
-        finally
-        {
-            _isBusy = false;
-        }
+        _lvLockProcs.EndUpdate();
+        AppendLog(list.Count == 0
+            ? "[File Locksmith] No user-mode process is locking this file."
+            : $"[File Locksmith] Found {list.Count} locking process(es).");
     }
 
     private async Task KillLockingProcessAsync()
     {
-        if (_lvLockProcs.SelectedItems.Count == 0 || _lvLockProcs.SelectedItems[0].Tag is not FileLockProcessInfo info)
-        {
-            return;
-        }
-
-        if (info.IsSystemProtected)
-        {
-            AppendLog($"[File Locksmith] ✗ Protected Windows system process cannot be terminated: {info.ProcessName}");
-            return;
-        }
-
+        if (_lvLockProcs.SelectedItems.Count == 0 || _lvLockProcs.SelectedItems[0].Tag is not FileLockProcessInfo info) return;
         var (ok, summary) = await _clinic.TerminateLockingProcessAsync(info.ProcessId);
         AppendLog($"[File Locksmith] {(ok ? "✓" : "✗")} {summary}");
         if (ok)
@@ -994,17 +1126,21 @@ public sealed class ITClinicPanel : UserControl
         return false;
     }
 
-    private async Task RunActionAsync(bool requireAdmin, Func<IProgress<string>, Task<(bool Succeeded, string Summary)>> action)
+    private async Task RunActionAsync(bool requireAdmin, Func<IProgress<string>, CancellationToken, Task<(bool Succeeded, string Summary)>> action)
     {
         if (_isBusy) return;
         if (requireAdmin && !EnsureAdmin()) return;
 
-        _isBusy = true;
+        var ct = BeginBusy();
         var progress = new Progress<string>(line => AppendLog(line));
         try
         {
-            var (ok, summary) = await action(progress);
+            var (ok, summary) = await action(progress, ct);
             AppendLog($"{(ok ? "✓" : "✗")} {summary}");
+        }
+        catch (OperationCanceledException)
+        {
+            AppendLog("[Cancelled] Task stopped by user.");
         }
         catch (Exception ex)
         {
@@ -1012,7 +1148,7 @@ public sealed class ITClinicPanel : UserControl
         }
         finally
         {
-            _isBusy = false;
+            EndBusy();
         }
     }
 
@@ -1026,13 +1162,4 @@ public sealed class ITClinicPanel : UserControl
         }
         _txtLog.AppendText($"[{DateTime.Now:HH:mm:ss}] {line}{Environment.NewLine}");
     }
-
-    private static Button MakeBtn(Color back) => new IosButton
-    {
-        CornerRadius = 9,
-        PillBackColor = back,
-        PillForeColor = Color.White,
-        Padding = new Padding(12, 5, 12, 5),
-        Margin = new Padding(0, 0, 8, 4)
-    };
 }

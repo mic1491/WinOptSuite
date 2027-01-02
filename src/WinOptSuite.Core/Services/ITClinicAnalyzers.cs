@@ -7,6 +7,13 @@ using WinOptSuite.Core.Models;
 
 namespace WinOptSuite.Core.Services;
 
+public enum WingetPreset
+{
+    OfficeEssentials,
+    GamingPack,
+    DevPack
+}
+
 public static class WingetCatalog
 {
     public static readonly IReadOnlyList<WingetAppEntry> CommonApps = new List<WingetAppEntry>
@@ -15,6 +22,8 @@ public static class WingetCatalog
         new("Google.Chrome", "Google Chrome", "Browser", "Google Chrome web browser"),
         new("Mozilla.Firefox", "Mozilla Firefox", "Browser", "Privacy-focused open-source browser"),
         new("LINE.LINE", "LINE", "Communication", "LINE desktop messenger"),
+        new("Discord.Discord", "Discord", "Gaming", "Voice & community chat for gamers"),
+        new("Valve.Steam", "Steam", "Gaming", "PC gaming platform & store"),
         new("VideoLAN.VLC", "VLC Media Player", "Media", "Cross-platform universal media player"),
         new("Daum.PotPlayer", "PotPlayer", "Media", "Lightweight hardware-accelerated media player"),
         new("Notepad++.Notepad++", "Notepad++", "Utilities", "Fast lightweight text & code editor"),
@@ -25,6 +34,23 @@ public static class WingetCatalog
         new("Microsoft.VisualStudioCode", "Visual Studio Code", "Dev", "Lightweight code editor by Microsoft"),
         new("Git.Git", "Git for Windows", "Dev", "Distributed version control system"),
         new("CrystalDewWorld.CrystalDiskInfo", "CrystalDiskInfo", "Diagnostics", "Detailed SMART SSD/HDD health utility")
+    };
+
+    public static IReadOnlyList<string> GetPresetIds(WingetPreset preset) => preset switch
+    {
+        WingetPreset.OfficeEssentials => new[]
+        {
+            "Google.Chrome", "7zip.7zip", "LINE.LINE", "voidtools.Everything", "SumatraPDF.SumatraPDF", "VideoLAN.VLC"
+        },
+        WingetPreset.GamingPack => new[]
+        {
+            "Discord.Discord", "Valve.Steam", "7zip.7zip", "Daum.PotPlayer", "ShareX.ShareX", "CrystalDewWorld.CrystalDiskInfo"
+        },
+        WingetPreset.DevPack => new[]
+        {
+            "Microsoft.VisualStudioCode", "Git.Git", "Notepad++.Notepad++", "7zip.7zip", "voidtools.Everything", "Mozilla.Firefox"
+        },
+        _ => Array.Empty<string>()
     };
 }
 

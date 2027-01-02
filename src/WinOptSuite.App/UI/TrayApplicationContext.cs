@@ -297,6 +297,8 @@ public sealed class TrayApplicationContext : ApplicationContext
                 this,
                 _hardwareDetector,
                 engine,
+                _registry,
+                _services,
                 _backupStore,
                 _settingsStore,
                 _startupManager,

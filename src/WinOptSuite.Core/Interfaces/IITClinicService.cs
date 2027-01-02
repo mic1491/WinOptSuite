@@ -4,12 +4,17 @@ namespace WinOptSuite.Core.Interfaces;
 
 public interface IITClinicService
 {
-    // Health report
+    // Health report & Remote Diagnostic ZIP bundle
     Task<HealthReportData> CollectHealthReportAsync(
         HardwareProfile hardware,
         LiveSystemSnapshot live,
         int startupEnabledCount,
         string appVersion,
+        CancellationToken cancellationToken = default);
+    Task<(bool Succeeded, string Summary)> ExportRemoteDiagnosticBundleAsync(
+        HealthReportData report,
+        IReadOnlyList<CrashDiagnosticEntry> crashes,
+        string destinationZipPath,
         CancellationToken cancellationToken = default);
 
     // Winget software management

@@ -87,6 +87,9 @@ public static class ThemeManager
                 case Panel p when tag == "segment_track":
                     p.BackColor = IosPalette.SegmentTrack(dark);
                     break;
+                case IosSectionCard isc:
+                    isc.ApplySectionTheme(dark);
+                    break;
                 case IosCardPanel icp:
                     icp.IsDark = dark;
                     if (tag != "mode_card")
@@ -95,6 +98,12 @@ public static class ThemeManager
                         icp.BorderColor = hairline;
                         icp.Invalidate();
                     }
+                    break;
+                case IosProgressBar ipb:
+                    ipb.IsDark = dark;
+                    break;
+                case IosToggleSwitch its:
+                    its.IsDark = dark;
                     break;
                 case IosNavButton nav:
                     nav.IsDark = dark;
@@ -116,6 +125,17 @@ public static class ThemeManager
                         ib.PillBackColor = IosPalette.Orange(dark);
                         ib.PillForeColor = dark ? Color.FromArgb(253, 186, 116) : Color.FromArgb(180, 83, 9);
                     }
+                    else if (tag == "btn_danger")
+                    {
+                        ib.PillBackColor = IosPalette.Red(dark);
+                        ib.PillForeColor = dark ? Color.FromArgb(255, 138, 128) : Color.FromArgb(185, 28, 28);
+                    }
+                    ib.Invalidate();
+                    break;
+                case IosButton ib when tag == "btn_primary":
+                    ib.IsDark = dark;
+                    ib.PillBackColor = IosPalette.Blue(dark);
+                    ib.PillForeColor = Color.White;
                     ib.Invalidate();
                     break;
                 case TabPage tp:

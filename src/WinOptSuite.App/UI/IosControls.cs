@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Runtime.Versioning;
 using System.Windows.Forms;
 
@@ -8,6 +9,23 @@ namespace WinOptSuite.App.UI;
 [SupportedOSPlatform("windows")]
 public static class IosPalette
 {
+    private static readonly Lazy<string?> CachedIconFont = new(DetectIconFontName);
+
+    public static string? IconFontName => CachedIconFont.Value;
+
+    private static string? DetectIconFontName()
+    {
+        try
+        {
+            using var ifc = new InstalledFontCollection();
+            var names = new HashSet<string>(ifc.Families.Select(f => f.Name), StringComparer.OrdinalIgnoreCase);
+            if (names.Contains("Segoe Fluent Icons")) return "Segoe Fluent Icons";
+            if (names.Contains("Segoe MDL2 Assets")) return "Segoe MDL2 Assets";
+        }
+        catch { }
+        return null;
+    }
+
     public static Color Canvas(bool dark) => dark ? Color.FromArgb(14, 21, 37) : Color.FromArgb(234, 241, 251);
     public static Color Sidebar(bool dark) => dark ? Color.FromArgb(19, 28, 48) : Color.FromArgb(224, 235, 250);
     public static Color Card(bool dark) => dark ? Color.FromArgb(27, 39, 64) : Color.FromArgb(247, 250, 255);
@@ -39,6 +57,43 @@ public static class IosPalette
         path.CloseFigure();
         return path;
     }
+
+    public static IosButton CreatePrimaryButton(bool dark) => new()
+    {
+        Tag = "btn_primary",
+        CornerRadius = 9,
+        Height = 32,
+        PillBackColor = Blue(dark),
+        PillForeColor = Color.White,
+        Padding = new Padding(14, 5, 14, 5),
+        Margin = new Padding(0, 0, 8, 4)
+    };
+
+    public static IosButton CreateGlassButton(bool dark) => new()
+    {
+        Tag = "glass_neutral",
+        CornerRadius = 9,
+        Height = 32,
+        IsGlass = true,
+        IsDark = dark,
+        PillBackColor = Color.White,
+        PillForeColor = TextPrimary(dark),
+        Padding = new Padding(12, 5, 12, 5),
+        Margin = new Padding(0, 0, 8, 4)
+    };
+
+    public static IosButton CreateDangerButton(bool dark) => new()
+    {
+        Tag = "btn_danger",
+        CornerRadius = 9,
+        Height = 32,
+        IsGlass = true,
+        IsDark = dark,
+        PillBackColor = Red(dark),
+        PillForeColor = dark ? Color.FromArgb(255, 138, 128) : Color.FromArgb(185, 28, 28),
+        Padding = new Padding(12, 5, 12, 5),
+        Margin = new Padding(0, 0, 8, 4)
+    };
 }
 
 [SupportedOSPlatform("windows")]
@@ -117,7 +172,7 @@ public sealed class GlassSidebarPanel : Panel
 }
 
 [SupportedOSPlatform("windows")]
-public sealed class IosCardPanel : Panel
+public class IosCardPanel : Panel
 {
     public int CornerRadius { get; set; } = 14;
     public Color FillColor { get; set; } = Color.FromArgb(247, 250, 255);
@@ -165,6 +220,338 @@ public sealed class IosCardPanel : Panel
     }
 }
 
+/// <summary>
+/// Modern Liquid Glass section container that replaces legacy WinForms GroupBox.
+/// Setting .Text updates the clean bold header bar automatically.
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class IosSectionCard : IosCardPanel
+{
+    private readonly Label _headerLabel;
+    private readonly Panel _divider;
+    public Panel Content { get; }
+
+    public override string Text
+    {
+        get => _headerLabel?.Text ?? "";
+        set
+        {
+            if (_headerLabel is not null)
+            {
+                _headerLabel.Text = value;
+                _headerLabel.Visible = !string.IsNullOrWhiteSpace(value);
+                _divider.Visible = _headerLabel.Visible;
+            }
+        }
+    }
+
+    public IosSectionCard(bool autoSizeContent = false)
+    {
+        CornerRadius = 14;
+        Padding = new Padding(14, 10, 14, 12);
+        Margin = new Padding(0, 0, 0, 8);
+
+        _headerLabel = new Label
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            Font = new Font("Microsoft JhengHei UI", 9.6f, FontStyle.Bold),
+            ForeColor = IosPalette.TextPrimary(false),
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 0, 0, 5),
+            Visible = false
+        };
+
+        _divider = new Panel
+        {
+            Tag = "hairline",
+            Dock = DockStyle.Top,
+            Height = 1,
+            BackColor = IosPalette.Hairline(false),
+            Margin = new Padding(0, 0, 0, 6),
+            Visible = false
+        };
+
+        Content = new Panel
+        {
+            Dock = autoSizeContent ? DockStyle.Top : DockStyle.Fill,
+            AutoSize = autoSizeContent,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = Color.Transparent,
+            Padding = new Padding(0, 6, 0, 0)
+        };
+
+        if (autoSizeContent)
+        {
+            AutoSize = true;
+            AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        }
+
+        // Add in reverse Dock.Top / Dock.Fill z-order so header is topmost, divider second, Content below
+        Controls.Add(Content);
+        Controls.Add(_divider);
+        Controls.Add(_headerLabel);
+    }
+
+    public void ApplySectionTheme(bool dark)
+    {
+        IsDark = dark;
+        FillColor = IosPalette.Card(dark);
+        BorderColor = IosPalette.Hairline(dark);
+        _headerLabel.ForeColor = IosPalette.TextPrimary(dark);
+        _divider.BackColor = IosPalette.Hairline(dark);
+        Invalidate();
+    }
+}
+
+[SupportedOSPlatform("windows")]
+public sealed class IosProgressBar : Control
+{
+    private int _value;
+    private int _maximum = 100;
+    private bool _isDark;
+    private bool _isIndeterminate;
+    private float _marqueePhase;
+    private System.Windows.Forms.Timer? _marqueeTimer;
+
+    public int Minimum { get; set; }
+    public int Maximum
+    {
+        get => _maximum;
+        set { _maximum = Math.Max(1, value); Invalidate(); }
+    }
+
+    public int Value
+    {
+        get => _value;
+        set { _value = Math.Max(Minimum, Math.Min(_maximum, value)); Invalidate(); }
+    }
+
+    public bool AutoHeatColor { get; set; } = true;
+    public Color? AccentColor { get; set; }
+
+    public bool IsDark
+    {
+        get => _isDark;
+        set { _isDark = value; Invalidate(); }
+    }
+
+    public bool IsIndeterminate
+    {
+        get => _isIndeterminate;
+        set
+        {
+            if (_isIndeterminate == value) return;
+            _isIndeterminate = value;
+            if (value)
+            {
+                _marqueeTimer ??= CreateMarqueeTimer();
+                _marqueeTimer.Start();
+            }
+            else
+            {
+                _marqueeTimer?.Stop();
+            }
+            Invalidate();
+        }
+    }
+
+    public IosProgressBar()
+    {
+        DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Height = 10;
+    }
+
+    private System.Windows.Forms.Timer CreateMarqueeTimer()
+    {
+        var t = new System.Windows.Forms.Timer { Interval = 28 };
+        t.Tick += (_, _) =>
+        {
+            _marqueePhase = (_marqueePhase + 0.032f) % 1.4f;
+            if (!IsDisposed) Invalidate();
+        };
+        return t;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        GlassSidebarPanel.PaintParentBackdrop(this, g, _isDark);
+
+        var rect = new Rectangle(0, 0, Math.Max(4, Width - 1), Math.Max(4, Height - 1));
+        int radius = Math.Max(2, rect.Height / 2);
+        using var trackPath = IosPalette.CreateRoundedRect(rect, radius);
+        using (var trackBrush = new SolidBrush(_isDark ? Color.FromArgb(42, 58, 90) : Color.FromArgb(214, 226, 244)))
+        {
+            g.FillPath(trackBrush, trackPath);
+        }
+
+        Color fillColor = AccentColor ?? ResolveHeatColor();
+
+        if (_isIndeterminate)
+        {
+            int segW = Math.Max(36, rect.Width / 3);
+            int x = (int)((_marqueePhase - 0.35f) * rect.Width);
+            var barRect = new Rectangle(x, 0, segW, rect.Height);
+            g.SetClip(trackPath);
+            using var segPath = IosPalette.CreateRoundedRect(barRect, radius);
+            using var brush = new LinearGradientBrush(barRect, ControlPaint.Light(fillColor, 0.25f), fillColor, LinearGradientMode.Horizontal);
+            g.FillPath(brush, segPath);
+            g.ResetClip();
+            return;
+        }
+
+        float pct = (_maximum <= Minimum) ? 0f : (float)(_value - Minimum) / (_maximum - Minimum);
+        int fillW = (int)Math.Round(rect.Width * Math.Max(0f, Math.Min(1f, pct)));
+        if (fillW < 4) return;
+
+        var valRect = new Rectangle(0, 0, fillW, rect.Height);
+        using var valPath = IosPalette.CreateRoundedRect(valRect, radius);
+        using var valBrush = new LinearGradientBrush(valRect, ControlPaint.Light(fillColor, 0.16f), fillColor, LinearGradientMode.Horizontal);
+        g.FillPath(valBrush, valPath);
+    }
+
+    private Color ResolveHeatColor()
+    {
+        if (!AutoHeatColor) return IosPalette.Blue(_isDark);
+        int pct = _maximum > Minimum ? (_value - Minimum) * 100 / (_maximum - Minimum) : 0;
+        if (pct >= 88) return IosPalette.Red(_isDark);
+        if (pct >= 72) return IosPalette.Orange(_isDark);
+        return IosPalette.Blue(_isDark);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _marqueeTimer?.Stop();
+            _marqueeTimer?.Dispose();
+            _marqueeTimer = null;
+        }
+        base.Dispose(disposing);
+    }
+}
+
+/// <summary>
+/// True iOS pill toggle switch with label text (drop-in replacement for legacy CheckBox).
+/// </summary>
+[SupportedOSPlatform("windows")]
+public sealed class IosToggleSwitch : Control
+{
+    private bool _checked;
+    private bool _isDark;
+    private bool _hovered;
+
+    public event EventHandler? CheckedChanged;
+
+    public bool Checked
+    {
+        get => _checked;
+        set
+        {
+            if (_checked == value) return;
+            _checked = value;
+            Invalidate();
+            CheckedChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public bool IsDark
+    {
+        get => _isDark;
+        set { _isDark = value; Invalidate(); }
+    }
+
+    public IosToggleSwitch()
+    {
+        DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
+        Cursor = Cursors.Hand;
+        AutoSize = true;
+        Height = 26;
+        Margin = new Padding(0, 4, 12, 4);
+    }
+
+    public override Size GetPreferredSize(Size proposedSize)
+    {
+        var textSz = TextRenderer.MeasureText(
+            string.IsNullOrEmpty(Text) ? " " : Text,
+            Font,
+            new Size(int.MaxValue, int.MaxValue),
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        return new Size(46 + textSz.Width + 6, Math.Max(26, textSz.Height + 6));
+    }
+
+    protected override void OnTextChanged(EventArgs e)
+    {
+        base.OnTextChanged(e);
+        if (AutoSize) Size = GetPreferredSize(Size.Empty);
+        Invalidate();
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { _hovered = false; Invalidate(); base.OnMouseLeave(e); }
+    protected override void OnClick(EventArgs e)
+    {
+        Checked = !Checked;
+        base.OnClick(e);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.KeyCode is Keys.Space or Keys.Enter)
+        {
+            Checked = !Checked;
+            e.Handled = true;
+        }
+        base.OnKeyDown(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        GlassSidebarPanel.PaintParentBackdrop(this, g, _isDark);
+
+        int trackW = 38;
+        int trackH = 20;
+        int trackY = (Height - trackH) / 2;
+        var trackRect = new Rectangle(1, trackY, trackW, trackH);
+        using var trackPath = IosPalette.CreateRoundedRect(trackRect, trackH / 2);
+
+        Color onColor = IosPalette.Green(_isDark);
+        Color offColor = _isDark ? Color.FromArgb(56, 72, 102) : Color.FromArgb(196, 208, 226);
+        Color trackFill = _checked ? onColor : (_hovered ? ControlPaint.Light(offColor, 0.08f) : offColor);
+        using (var tb = new SolidBrush(trackFill))
+        {
+            g.FillPath(tb, trackPath);
+        }
+
+        int thumbD = trackH - 4;
+        int thumbX = _checked ? (trackRect.Right - thumbD - 2) : (trackRect.Left + 2);
+        var thumbRect = new Rectangle(thumbX, trackY + 2, thumbD, thumbD);
+        using (var shadowBrush = new SolidBrush(Color.FromArgb(35, 0, 0, 0)))
+        {
+            g.FillEllipse(shadowBrush, thumbRect.X, thumbRect.Y + 1, thumbRect.Width, thumbRect.Height);
+        }
+        using (var thumbBrush = new SolidBrush(Color.White))
+        {
+            g.FillEllipse(thumbBrush, thumbRect);
+        }
+
+        var textRect = new Rectangle(trackW + 9, 0, Math.Max(1, Width - trackW - 10), Height);
+        TextRenderer.DrawText(
+            g,
+            Text,
+            Font,
+            textRect,
+            IosPalette.TextPrimary(_isDark),
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+    }
+}
+
 [SupportedOSPlatform("windows")]
 public sealed class IosNavButton : Button
 {
@@ -173,6 +560,7 @@ public sealed class IosNavButton : Button
     private bool _isHovered;
 
     public string Glyph { get; set; } = "";
+    public string FluentGlyph { get; set; } = "";
 
     public bool IsActive
     {
@@ -237,10 +625,25 @@ public sealed class IosNavButton : Button
             ? (_isDark ? Color.FromArgb(239, 246, 255) : Color.FromArgb(0, 85, 204))
             : IosPalette.TextPrimary(_isDark);
 
-        string display = string.IsNullOrEmpty(Glyph) ? Text : $"{Glyph}  {Text}";
+        string? iconFontName = IosPalette.IconFontName;
         using var font = new Font(Font.FontFamily, 9.3f, _isActive ? FontStyle.Bold : FontStyle.Regular);
-        var textRect = new Rectangle(12, 0, Math.Max(1, Width - 20), Height);
-        TextRenderer.DrawText(g, display, font, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+
+        if (!string.IsNullOrEmpty(iconFontName) && !string.IsNullOrEmpty(FluentGlyph))
+        {
+            Color iconColor = _isActive ? fg : IosPalette.TextSecondary(_isDark);
+            using var iconFont = new Font(iconFontName!, 11.2f, FontStyle.Regular);
+            var iconRect = new Rectangle(12, 0, 22, Height);
+            TextRenderer.DrawText(g, FluentGlyph, iconFont, iconRect, iconColor, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPrefix);
+
+            var textRect = new Rectangle(39, 0, Math.Max(1, Width - 46), Height);
+            TextRenderer.DrawText(g, Text, font, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+        else
+        {
+            string display = string.IsNullOrEmpty(Glyph) ? Text : $"{Glyph}  {Text}";
+            var textRect = new Rectangle(12, 0, Math.Max(1, Width - 20), Height);
+            TextRenderer.DrawText(g, display, font, textRect, fg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
     }
 }
 
@@ -336,10 +739,18 @@ public sealed class IosButton : Button
 [SupportedOSPlatform("windows")]
 public static class GlassDetailDialog
 {
-    public static void Show(IWin32Window owner, string badge, string title, IEnumerable<string> bulletLines, bool dark, string okText)
+    public static void Show(
+        IWin32Window owner,
+        string badge,
+        string title,
+        IEnumerable<string> bulletLines,
+        bool dark,
+        string okText,
+        string? copyButtonText = null)
     {
-        const int dialogClientW = 496;
-        const int textMaxW = 420;
+        const int dialogClientW = 510;
+        const int textMaxW = 434;
+        var cleanLines = bulletLines.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Trim()).ToList();
 
         using var dlg = new Form
         {
@@ -406,10 +817,11 @@ public static class GlassDetailDialog
         stack.Controls.Add(lblBadge);
         stack.Controls.Add(lblTitle);
 
-        foreach (var line in bulletLines.Where(l => !string.IsNullOrWhiteSpace(l)))
+        foreach (var line in cleanLines)
         {
-            string trimmed = line.Trim();
-            string formatted = trimmed.StartsWith("•", StringComparison.Ordinal) ? trimmed : $"• {trimmed}";
+            string formatted = line.StartsWith("•", StringComparison.Ordinal) || line.StartsWith("✓", StringComparison.Ordinal) || line.StartsWith("⚠", StringComparison.Ordinal)
+                ? line
+                : $"• {line}";
             var lblLine = new Label
             {
                 AutoSize = true,
@@ -443,15 +855,31 @@ public static class GlassDetailDialog
         btnOk.Click += (_, _) => dlg.Close();
         footer.Controls.Add(btnOk);
 
+        if (!string.IsNullOrWhiteSpace(copyButtonText))
+        {
+            var btnCopy = IosPalette.CreateGlassButton(dark);
+            btnCopy.Text = copyButtonText!;
+            btnCopy.Margin = new Padding(0, 0, 8, 0);
+            btnCopy.Click += (_, _) =>
+            {
+                try
+                {
+                    Clipboard.SetText($"{title}\r\n" + string.Join("\r\n", cleanLines));
+                    btnCopy.Text = "✓";
+                }
+                catch { }
+            };
+            footer.Controls.Add(btnCopy);
+        }
+
         card.Controls.Add(contentScroll);
         card.Controls.Add(footer);
         dlg.Controls.Add(card);
         dlg.AcceptButton = btnOk;
         dlg.CancelButton = btnOk;
 
-        // Calculate exact safe client height clamped to current screen working area
         var pref = stack.GetPreferredSize(new Size(textMaxW, 0));
-        int desiredClientH = Math.Max(200, pref.Height + 108);
+        int desiredClientH = Math.Max(210, pref.Height + 114);
         var wa = owner is Control ownerCtrl ? Screen.FromControl(ownerCtrl).WorkingArea : Screen.PrimaryScreen.WorkingArea;
         int maxClientH = Math.Max(260, wa.Height - 120);
         dlg.ClientSize = new Size(dialogClientW, Math.Min(desiredClientH, maxClientH));

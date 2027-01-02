@@ -13,7 +13,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <AssemblyName>WinOptSuite</AssemblyName>
     <RootNamespace>WinOptSuite.App</RootNamespace>
-    <Version>3.0.1</Version>
+    <Version>3.1.0</Version>
     <Authors>Matt@it診療室</Authors>
     <Company>Matt@it診療室</Company>
     <Copyright>Copyright (c) 2027 Matt@it診療室</Copyright>
@@ -34,6 +34,7 @@
     <Reference Include="System.Management" />
     <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
 
   <ItemGroup>
